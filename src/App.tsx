@@ -72,7 +72,11 @@ const UnlockRoute: React.FC = () => {
   const { isReady, hasVault, isUnlocked } = useWalletSetup();
   if (!isReady) return <LoadingWalletState />;
   if (isUnlocked) return <Navigate to="/portfolio" replace />;
-  return hasVault ? <PasscodeLogin /> : <Navigate to="/onboarding" replace />;
+  // The account is checked as well as the local flag: a device that has just
+  // signed in has no vault of its own yet, but the account holds one and the
+  // code fetches it here.
+  const accountHasVault = Boolean(readAccountSession()?.user.hasVault);
+  return hasVault || accountHasVault ? <PasscodeLogin /> : <Navigate to="/onboarding" replace />;
 };
 
 const AccountRoute: React.FC = () => {
