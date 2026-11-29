@@ -140,6 +140,22 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
           setWallet(restoredWallet);
           setAddress(restoredWallet.address);
           setIsUnlocked(!readSessionLocked());
+          // A wallet that was created before the vault was stored on the
+          // account only exists in this browser. Publishing it here is what
+          // lets the same code open it on another device, so it is retried on
+          // every load until the account holds a copy.
+          if (session && !session.user.hasVault) {
+            try {
+              const user = await saveAccountVault(
+                session.token,
+                keystore as string,
+                (savedAddresses ?? {}) as unknown as Record<string, string>
+              );
+              saveAccountSession({ token: session.token, user });
+            } catch {
+              // Retried on the next load.
+            }
+          }
         } catch {
           // The stored password no longer opens the vault; fall back to the
           // unlock screen instead of surfacing a storage error.
@@ -374,6 +390,17 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
             const reEncrypted = await restoredWallet.encrypt(pin);
             await writeEncryptedKeystore(reEncrypted, addresses);
             markVaultUsesPin();
+            // The account copy is replaced as well, so every other device gets
+            // a vault the code alone can open instead of the old password one.
+            const session = readAccountSession();
+            if (session) {
+              const user = await saveAccountVault(
+                session.token,
+                reEncrypted,
+                addresses as unknown as Record<string, string>
+              );
+              saveAccountSession({ token: session.token, user });
+            }
           }
         } catch {
           // The password still opens the vault, so a failed upgrade is harmless.
@@ -383,6 +410,28 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
       setAddress(restoredWallet.address);
       setReceiveAddresses(addresses ?? null);
       setHasVault(true);
+    }
+    // Opening the wallet on this device also publishes the vault to the
+    // account, so the same code opens it on a device that has never seen it.
+    // Without this, an account created before the vault was stored on the
+    // server would only ever work on the device that created it.
+    const session = readAccountSession();
+    if (session && !session.user.hasVault) {
+      try {
+        const currentVault = await readEncryptedKeystore();
+        if (currentVault) {
+          const currentAddresses = await readWalletAddresses();
+          const user = await saveAccountVault(
+            session.token,
+            currentVault,
+            (currentAddresses ?? {}) as unknown as Record<string, string>
+          );
+          saveAccountSession({ token: session.token, user });
+        }
+      } catch {
+        // The wallet still opens here; the account copy is retried on the next
+        // unlock.
+      }
     }
     clearSessionLocked();
     markSessionActivity();
@@ -397,7 +446,35 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
 
   const prepareCodeUnlock = useCallback(async (password: string, pin?: string) => {
     const encryptedJson = await readEncryptedKeystore();
-    if (!encryptedJson) return false;
+    if (!encryptedJson) {
+      // This device has never seen the wallet. When the account holds a vault,
+      // the six-digit code opens it on the passcode screen, so the sign-in can
+      // continue instead of dropping the owner back into wallet setup.
+      const session = readAccountSession();
+      if (!session?.user.hasVault) return false;
+      // The password is remembered so a vault that is still encrypted with it
+      // can be opened on the passcode screen, and re-encrypted with the code.
+      rememberUnlock(password);
+      setHasVault(true);
+      if (pin) {
+        try {
+          const remote = await fetchAccountVault(session.token);
+          if (remote.vault) {
+            const unlockedWallet = await unlockEncryptedWallet(remote.vault, password);
+            const reEncrypted = await unlockedWallet.encrypt(pin);
+            const addresses = remote.addresses as unknown as WalletAddresses;
+            await writeEncryptedKeystore(reEncrypted, addresses);
+            markVaultUsesPin();
+            const user = await saveAccountVault(session.token, reEncrypted, remote.addresses);
+            saveAccountSession({ token: session.token, user });
+          }
+        } catch {
+          // The vault stays as it is; the passcode screen still opens it with
+          // the remembered password.
+        }
+      }
+      return true;
+    }
     let unlockedWallet: WalletSigner;
     try {
       // Proving the password against the keystore is what makes the code usable

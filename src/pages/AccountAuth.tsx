@@ -41,11 +41,15 @@ const AccountAuth: React.FC = () => {
       // itself stays locked until that code is entered. When the passcode
       // screen sent the owner here, the code it already verified is passed on
       // so the vault is re-encrypted with it in this same step.
-      if (hasVault) await prepareCodeUnlock(password, upgradePin || undefined);
+      //
+      // The result is used rather than the `hasVault` state because a device
+      // that has never seen the wallet still has a vault to open: the account
+      // holds one, and the code fetches it on the passcode screen.
+      const vaultReady = await prepareCodeUnlock(password, upgradePin || undefined);
       setPassword('');
       // Signing in never opens the vault on its own: the six-digit code does
       // that on the passcode screen.
-      if (hasVault) {
+      if (vaultReady) {
         navigate('/passcode', { replace: true });
       } else {
         navigate('/onboarding', { replace: true });

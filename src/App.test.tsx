@@ -293,7 +293,7 @@ test('portfolio defaults to All Networks and supports an independent chain filte
   expect(container.querySelector('[data-symbol="SOL"]')).not.toBeInTheDocument();
   expect(screen.queryByText('Balance not connected')).not.toBeInTheDocument();
   expect(screen.getByText(/Balances are combined across every network you have added/i)).toBeInTheDocument();
-  expect(screen.getByText(/Wallet value · balances and prices across your networks/i)).toBeInTheDocument();
+  expect(screen.queryByText(/Wallet value · balances and prices across your networks/i)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Bitcoin' }));
   expect(screen.getByRole('button', { name: 'Bitcoin' })).toHaveAttribute('aria-pressed', 'true');
 });

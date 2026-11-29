@@ -666,9 +666,6 @@ const MainAssetsPortfolio: React.FC = () => {
       ? Number(balance.balance) * balance.priceUsd
       : 0);
   }, 0);
-  const formattedPortfolioValue = Number.isFinite(portfolioValue)
-    ? formatUsd(portfolioValue)
-    : null;
   const unpricedTokenCount = portfolioTokenBalances.filter(({ balance }) => balance.priceUsd === null).length;
 
   // The headline balance is the amount stored on the account plus whatever the
@@ -846,12 +843,7 @@ const MainAssetsPortfolio: React.FC = () => {
                       ? 'Native BNB balance · included in All Networks total'
                       : unpricedTokenCount > 0
                         ? `Known market value · ${unpricedTokenCount} token${unpricedTokenCount === 1 ? '' : 's'} missing a price`
-                        : 'Wallet value · balances and prices across your networks')}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] text-tw-on-surface-variant">
-                    {`Account balance ${formatUsd(accountBalance)} · live wallet value ${formattedPortfolioValue ?? '—'}`}
+                        : '')}
                   </span>
                 </div>
                 {isTestNetwork && formattedBalance && (
