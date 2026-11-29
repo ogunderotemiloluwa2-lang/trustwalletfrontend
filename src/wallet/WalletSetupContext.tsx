@@ -363,18 +363,30 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
     }
     rememberUnlock(password);
     // Vaults created before the code became the keystore key are still locked
-    // with the password. Re-encrypting them here upgrades the device so the
-    // code alone opens the wallet from now on.
-    if (pin && !vaultUsesPin()) {
-      try {
-        const addresses = await readWalletAddresses();
-        if (addresses) {
-          const reEncrypted = await unlockedWallet.encrypt(pin);
-          await writeEncryptedKeystore(reEncrypted, addresses);
-          markVaultUsesPin();
+    // with the password, and a code reset on another device leaves this vault
+    // on the old code. Re-encrypting here upgrades the device so the code alone
+    // opens the wallet from now on.
+    if (pin) {
+      let alreadyOpensWithPin = false;
+      if (vaultUsesPin()) {
+        try {
+          await unlockEncryptedWallet(encryptedJson, pin);
+          alreadyOpensWithPin = true;
+        } catch {
+          // The vault is on a different code, so it is re-encrypted below.
         }
-      } catch {
-        // The password still opens the vault, so a failed upgrade is harmless.
+      }
+      if (!alreadyOpensWithPin) {
+        try {
+          const addresses = await readWalletAddresses();
+          if (addresses) {
+            const reEncrypted = await unlockedWallet.encrypt(pin);
+            await writeEncryptedKeystore(reEncrypted, addresses);
+            markVaultUsesPin();
+          }
+        } catch {
+          // The password still opens the vault, so a failed upgrade is harmless.
+        }
       }
     }
     return true;

@@ -54,6 +54,9 @@ const PasscodeLogin: React.FC = () => {
         navigate('/account', {
           replace: true,
           state: {
+            // The code is carried along so the password screen can finish the
+            // upgrade in one pass instead of asking for the code again.
+            upgradePin: pin,
             notice:
               'Enter your wallet password once on this device. Your six-digit code will open the wallet from then on.',
           },

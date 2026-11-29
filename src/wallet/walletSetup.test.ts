@@ -42,3 +42,30 @@ test('encrypted wallet can only be unlocked with its password', async () => {
     address: wallet.address,
   });
 });
+
+test('a vault encrypted with the six-digit code opens with the code alone', async () => {
+  const wallet = new Wallet(`0x${'22'.repeat(32)}`);
+  const pin = '654321';
+  const encrypted = await wallet.encrypt(pin);
+
+  // No password is involved, which is what makes the code work on any device.
+  await expect(unlockEncryptedWallet(encrypted, pin)).resolves.toMatchObject({
+    address: wallet.address,
+  });
+  await expect(unlockEncryptedWallet(encrypted, 'unrelated password')).rejects.toThrow();
+});
+
+test('a vault re-encrypted with the code stops opening with the old password', async () => {
+  const wallet = new Wallet(`0x${'33'.repeat(32)}`);
+  const password = 'the original wallet password';
+  const pin = '112233';
+
+  const legacy = await wallet.encrypt(password);
+  const unlocked = await unlockEncryptedWallet(legacy, password);
+  const upgraded = await unlocked.encrypt(pin);
+
+  await expect(unlockEncryptedWallet(upgraded, pin)).resolves.toMatchObject({
+    address: wallet.address,
+  });
+  await expect(unlockEncryptedWallet(upgraded, password)).rejects.toThrow();
+});

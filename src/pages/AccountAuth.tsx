@@ -25,6 +25,9 @@ const AccountAuth: React.FC = () => {
   // The passcode screen sends the owner here when this device has no key for
   // the vault, so the reason for the detour is explained on arrival.
   const notice = (location.state as { notice?: string } | null)?.notice ?? '';
+  // The code that was already verified on the passcode screen, so the vault can
+  // be re-encrypted with it here without asking for it a second time.
+  const upgradePin = (location.state as { upgradePin?: string } | null)?.upgradePin ?? '';
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -35,8 +38,10 @@ const AccountAuth: React.FC = () => {
       saveAccountSession(session);
       // The vault is encrypted with this password, so it is remembered here to
       // let the six-digit code open the wallet on the next screen. The vault
-      // itself stays locked until that code is entered.
-      if (hasVault) await prepareCodeUnlock(password);
+      // itself stays locked until that code is entered. When the passcode
+      // screen sent the owner here, the code it already verified is passed on
+      // so the vault is re-encrypted with it in this same step.
+      if (hasVault) await prepareCodeUnlock(password, upgradePin || undefined);
       setPassword('');
       // Signing in never opens the vault on its own: the six-digit code does
       // that on the passcode screen.
