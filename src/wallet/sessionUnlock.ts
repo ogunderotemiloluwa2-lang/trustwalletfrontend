@@ -14,6 +14,7 @@ const UNLOCK_KEY = 'wallet-session-unlock';
 const LOCKED_KEY = 'wallet-session-locked';
 const PIN_KEY = 'wallet-session-pin';
 const ACTIVITY_KEY = 'wallet-session-activity';
+const VAULT_PIN_KEY = 'wallet-vault-pin';
 
 /** The wallet locks itself after this much inactivity. */
 export const IDLE_TIMEOUT_MS = 3 * 60 * 1000;
@@ -100,6 +101,39 @@ export const forgetSessionPin = (): void => {
     persistentStorage().removeItem(PIN_KEY);
   } catch {
     // Ignore storage failures while locking.
+  }
+};
+
+/**
+ * Records that the encrypted keystore on this device is encrypted with the
+ * six-digit code rather than the wallet password.
+ *
+ * The code is verified against the account in MongoDB, so once the server
+ * accepts it the code is known to be correct. Using it as the keystore key is
+ * what lets the same code open the wallet on any device: the vault no longer
+ * depends on a password that only exists on the device that created it.
+ */
+export const markVaultUsesPin = (): void => {
+  try {
+    persistentStorage().setItem(VAULT_PIN_KEY, '1');
+  } catch {
+    // A blocked storage must not break wallet creation.
+  }
+};
+
+export const vaultUsesPin = (): boolean => {
+  try {
+    return persistentStorage().getItem(VAULT_PIN_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
+export const forgetVaultUsesPin = (): void => {
+  try {
+    persistentStorage().removeItem(VAULT_PIN_KEY);
+  } catch {
+    // Ignore storage failures while deleting the wallet.
   }
 };
 

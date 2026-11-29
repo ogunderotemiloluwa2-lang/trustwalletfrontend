@@ -46,8 +46,18 @@ const PasscodeLogin: React.FC = () => {
       saveAccountSession(session);
       const opened = await unlockWithVerifiedPin(pin);
       if (!opened) {
-        setError('This device cannot open the wallet with that code. Sign in with your wallet password, or restore the wallet with your recovery phrase.');
+        // The code is correct but this device has no key for the vault, which
+        // only happens for wallets created before the code became the vault
+        // key. Sending the owner to the password screen is the one action that
+        // can fix it, so the error is not a dead end.
         setPin('');
+        navigate('/account', {
+          replace: true,
+          state: {
+            notice:
+              'Enter your wallet password once on this device. Your six-digit code will open the wallet from then on.',
+          },
+        });
         return;
       }
       setPin('');
@@ -82,9 +92,9 @@ const PasscodeLogin: React.FC = () => {
       const session = await loginAccount({ password });
       saveAccountSession(session);
       await setAccountPin(session.token, newPin);
-      // The vault is encrypted with the wallet password, so it has to be
-      // remembered again for the new code to open the wallet.
-      const vaultReady = await prepareCodeUnlock(password);
+      // The vault is re-encrypted with the new code, so the code alone opens
+      // the wallet on any device from now on.
+      const vaultReady = await prepareCodeUnlock(password, newPin);
       updateSessionPin(newPin);
       setPassword('');
       setNewPin('');
@@ -246,7 +256,7 @@ const PasscodeLogin: React.FC = () => {
         )}
 
         <aside className="mt-6 rounded-2xl border border-error/20 bg-error-container/30 p-4 text-xs leading-5 text-on-surface-variant">
-          Never share your six-digit code. Anyone who has it can open your wallet on this device.
+          Never share your six-digit code. Anyone who has it can open your wallet.
         </aside>
         <CreateAccountLink className="mt-4" />
         <button

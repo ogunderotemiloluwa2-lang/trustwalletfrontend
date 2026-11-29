@@ -1,5 +1,5 @@
 import React, { FormEvent, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import TrustShield from '../components/common/TrustShield';
 import PasswordField from '../components/common/PasswordField';
 import CreateAccountLink from '../components/common/CreateAccountLink';
@@ -17,10 +17,14 @@ import { useWalletSetup } from '../wallet/WalletSetupContext';
  */
 const AccountAuth: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { hasVault, prepareCodeUnlock } = useWalletSetup();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // The passcode screen sends the owner here when this device has no key for
+  // the vault, so the reason for the detour is explained on arrival.
+  const notice = (location.state as { notice?: string } | null)?.notice ?? '';
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -115,6 +119,9 @@ const AccountAuth: React.FC = () => {
           </button>
         </form>
 
+        {notice && !error && (
+          <p aria-live="polite" className="mt-3 text-center text-sm text-primary">{notice}</p>
+        )}
         {error && <p aria-live="polite" className="mt-3 text-center text-sm text-error">{error}</p>}
 
         <p className="mt-6 text-center text-xs leading-5 text-on-surface-variant">

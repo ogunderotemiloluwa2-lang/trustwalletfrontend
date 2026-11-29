@@ -25,12 +25,6 @@ import { clearAccountSession, readAccountSession, saveAccountSession } from '../
 import { isSessionIdle, markSessionActivity, readSessionActivity } from '../wallet/sessionUnlock';
 import { saveAccountBalance } from '../services/authApi';
 import { normalizeAccountBalance } from '../wallet/portfolioBalance';
-import {
-  demoPortfolioValue,
-  demoTokens,
-  readDemoMode,
-  writeDemoMode,
-} from '../wallet/demoMode';
 
 const portfolioBalanceNetworks = walletNetworkIds.filter((id) => {
   const config = walletNetworks[id];
@@ -73,9 +67,6 @@ const MainAssetsPortfolio: React.FC = () => {
     deleteVault,
   } = useWalletSetup();
   const [isPrivacyActive, setIsPrivacyActive] = useState(false);
-  // Demo mode is off by default and never mixes with the real balances: while it
-  // is on, the simulated holdings replace what is displayed.
-  const [demoMode, setDemoMode] = useState(() => readDemoMode());
   const [accountSession, setAccountSession] = useState(() => readAccountSession());
   const [accountBalance, setAccountBalance] = useState(() =>
     normalizeAccountBalance(readAccountSession()?.user.balance)
@@ -231,7 +222,7 @@ const MainAssetsPortfolio: React.FC = () => {
     }),
   ];
 
-  const filteredTokens = (demoMode ? demoTokens() : tokens).filter((token) => {
+  const filteredTokens = tokens.filter((token) => {
     const matchesSearch =
       token.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
       token.symbol.toLowerCase().includes(searchQuery.toLowerCase());
@@ -659,19 +650,9 @@ const MainAssetsPortfolio: React.FC = () => {
   const unpricedTokenCount = portfolioTokenBalances.filter(({ balance }) => balance.priceUsd === null).length;
 
   // The headline balance is the amount stored on the account plus whatever the
-  // wallet really holds. Demo mode replaces it entirely so a simulated amount
-  // can never be mistaken for, or added to, a real balance.
-  const headlineValue = demoMode
-    ? demoPortfolioValue()
-    : accountBalance + (Number.isFinite(portfolioValue) ? portfolioValue : 0);
+  // wallet really holds.
+  const headlineValue = accountBalance + (Number.isFinite(portfolioValue) ? portfolioValue : 0);
   const formattedHeadlineValue = formatUsd(headlineValue);
-
-  const toggleDemoMode = () => {
-    setDemoMode((enabled) => {
-      writeDemoMode(!enabled);
-      return !enabled;
-    });
-  };
 
   const applyAccountBalance = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -806,12 +787,8 @@ const MainAssetsPortfolio: React.FC = () => {
                   <span className="font-display font-medium text-[11px] tracking-wide uppercase text-tw-on-surface-variant">
                     {portfolioNetwork === 'all' ? 'All Networks' : walletNetworks[portfolioNetwork].label}
                   </span>
-                  <span className={`px-1.5 py-0.5 rounded-[0.25rem] text-[9px] font-medium font-display border ${
-                    demoMode
-                      ? 'bg-tw-loss/15 text-tw-loss border-tw-loss/30'
-                      : 'bg-tw-primary/10 text-tw-primary border-tw-primary/20'
-                  }`}>
-                    {demoMode ? 'DEMO' : 'LIVE'}
+                  <span className="px-1.5 py-0.5 rounded-[0.25rem] text-[9px] font-medium font-display border bg-tw-primary/10 text-tw-primary border-tw-primary/20">
+                    LIVE
                   </span>
                 </div>
                 <button 
@@ -842,21 +819,17 @@ const MainAssetsPortfolio: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span aria-live="polite" className={`text-[11px] ${demoMode ? 'text-tw-loss' : balanceError || multiChainBalanceError ? 'text-tw-loss' : 'text-tw-on-surface-variant'}`}>
-                    {demoMode
-                      ? 'Demo mode · simulated balances, not real funds'
-                      : balanceError || multiChainBalanceError || (network === 'bnb'
-                        ? 'Native BNB balance · included in All Networks total'
-                        : unpricedTokenCount > 0
-                          ? `Known market value · ${unpricedTokenCount} token${unpricedTokenCount === 1 ? '' : 's'} missing a price`
-                          : 'Wallet value · balances and prices across your networks')}
+                  <span aria-live="polite" className={`text-[11px] ${balanceError || multiChainBalanceError ? 'text-tw-loss' : 'text-tw-on-surface-variant'}`}>
+                    {balanceError || multiChainBalanceError || (network === 'bnb'
+                      ? 'Native BNB balance · included in All Networks total'
+                      : unpricedTokenCount > 0
+                        ? `Known market value · ${unpricedTokenCount} token${unpricedTokenCount === 1 ? '' : 's'} missing a price`
+                        : 'Wallet value · balances and prices across your networks')}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="text-[10px] text-tw-on-surface-variant">
-                    {demoMode
-                      ? 'Sample portfolio · no real balance is shown or changed'
-                      : `Account balance ${formatUsd(accountBalance)} · live wallet value ${formattedPortfolioValue ?? '—'}`}
+                    {`Account balance ${formatUsd(accountBalance)} · live wallet value ${formattedPortfolioValue ?? '—'}`}
                   </span>
                 </div>
                 {isTestNetwork && formattedBalance && (
@@ -870,32 +843,6 @@ const MainAssetsPortfolio: React.FC = () => {
               <QuickActionButtons onAction={handleAction} />
             </div>
           </section>
-
-          {demoMode && (
-            <section
-              aria-label="Demo mode notice"
-              className="flex items-start gap-3 rounded-2xl border border-tw-loss/30 bg-tw-loss/10 p-3"
-            >
-              <span className="material-symbols-outlined text-[20px] text-tw-loss">science</span>
-              <div className="min-w-0 flex-1">
-                <p className="font-display text-[12px] font-medium text-tw-loss">
-                  Demo mode is on
-                </p>
-                <p className="mt-0.5 text-[11px] leading-4 text-tw-on-surface-variant">
-                  Every balance, price, and token below is simulated sample data. Nothing here is
-                  real, nothing is sent to your account, and your real balances are hidden until
-                  you turn demo mode off.
-                </p>
-              </div>
-              <button
-                className="shrink-0 rounded-full border border-tw-loss/40 px-3 py-1.5 font-display text-[11px] font-medium text-tw-loss"
-                onClick={toggleDemoMode}
-                type="button"
-              >
-                Turn off
-              </button>
-            </section>
-          )}
 
           {/* Category Filter Tabs & Filter Icon */}
           <section className="flex flex-col gap-3">
@@ -1014,9 +961,7 @@ const MainAssetsPortfolio: React.FC = () => {
           <section className="flex flex-col gap-2" id="crypto-list-container">
             {activeTab === 'crypto' && (
               <p className="text-[11px] leading-4 text-tw-on-surface-variant">
-                {demoMode
-                  ? 'Demo mode: these are simulated sample holdings, not your real balances.'
-                  : 'Balances are combined across every network you have added. Token lists and prices vary by network.'}
+                Balances are combined across every network you have added. Token lists and prices vary by network.
               </p>
             )}
             {activeTab === 'crypto' && (
@@ -1692,39 +1637,6 @@ const MainAssetsPortfolio: React.FC = () => {
                 <p className="rounded-2xl bg-tw-surface-container-low p-4 text-sm text-tw-on-surface-variant">
                   Deleting your wallet removes it from this device. Your funds stay on the blockchain — make sure your recovery phrase is backed up first.
                 </p>
-                <div className="space-y-3 rounded-2xl border border-tw-loss/20 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <h3 className="text-sm font-medium text-tw-on-surface">Demo mode</h3>
-                      <p className="mt-1 text-xs leading-5 text-tw-on-surface-variant">
-                        Shows a fixed sample portfolio so you can try the app without real funds.
-                        It is off by default, it is never saved to your account, and it never mixes
-                        with your real balances.
-                      </p>
-                    </div>
-                    <button
-                      aria-checked={demoMode}
-                      aria-label="Demo mode"
-                      className={`relative mt-0.5 h-6 w-11 shrink-0 rounded-full transition-colors ${
-                        demoMode ? 'bg-tw-loss' : 'bg-tw-surface-container-high'
-                      }`}
-                      onClick={toggleDemoMode}
-                      role="switch"
-                      type="button"
-                    >
-                      <span
-                        className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${
-                          demoMode ? 'left-[1.375rem]' : 'left-0.5'
-                        }`}
-                      />
-                    </button>
-                  </div>
-                  <p className={`text-xs ${demoMode ? 'text-tw-loss' : 'text-tw-on-surface-variant'}`}>
-                    {demoMode
-                      ? 'Demo mode is ON — simulated balances are displayed.'
-                      : 'Demo mode is OFF — your real balances are displayed.'}
-                  </p>
-                </div>
                 <form className="space-y-3 rounded-2xl border border-tw-loss/20 p-4" onSubmit={handleDeleteWallet}>
                   <h3 className="text-sm font-medium text-tw-loss">Delete this browser wallet</h3>
                   <label className="block text-xs text-tw-on-surface-variant" htmlFor="delete-wallet-password">

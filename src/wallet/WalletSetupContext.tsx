@@ -23,14 +23,17 @@ import {
   clearSessionLocked,
   forgetSessionPin,
   forgetUnlock,
+  forgetVaultUsesPin,
   isSessionIdle,
   markSessionActivity,
   markSessionLocked,
+  markVaultUsesPin,
   readRememberedUnlock,
   readSessionLocked,
   readSessionPin,
   rememberSessionPin,
   rememberUnlock,
+  vaultUsesPin,
 } from './sessionUnlock';
 import { readAccountSession, saveAccountSession } from '../services/authSession';
 import { loginAccount, registerAccount, setAccountPin } from '../services/authApi';
@@ -72,7 +75,7 @@ interface WalletSetupContextValue {
    * and remembers it, so the six-digit code can open the vault afterwards. The
    * vault is left locked: the code is still required to open it.
    */
-  prepareCodeUnlock: (password: string) => Promise<boolean>;
+  prepareCodeUnlock: (password: string, pin?: string) => Promise<boolean>;
   lockWithSessionPin: () => boolean;
   lockWithPassword: () => void;
   discardPendingWallet: () => void;
@@ -183,11 +186,15 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
       throw new Error('Enter the name for this wallet.');
     }
 
-    const encryptedJson = await pendingWallet.encrypt(password);
+    // The keystore is encrypted with the six-digit code, not the password. The
+    // code is verified against the account on the server, so the same code can
+    // open this wallet on any device instead of only the one that created it.
+    const encryptedJson = await pendingWallet.encrypt(pin);
     if (!pendingAddresses) {
       throw new Error('Wallet receive addresses are unavailable. Re-import the recovery phrase.');
     }
     await writeEncryptedKeystore(encryptedJson, pendingAddresses);
+    markVaultUsesPin();
     rememberUnlock(password);
     clearSessionLocked();
     setWallet(pendingWallet);
@@ -287,20 +294,49 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
     // The remembered password re-opens the vault when the signer is not in
     // memory yet, for example in a new tab or after a browser restart.
     if (!wallet) {
+      const encryptedJson = await readEncryptedKeystore();
+      if (!encryptedJson) return false;
+      // Wallets created from now on are encrypted with the code, so the code
+      // alone opens them on any device. Vaults created before that change are
+      // still encrypted with the password, so both keys are tried.
       const rememberedPassword = readRememberedUnlock();
-      if (!rememberedPassword) return false;
-      try {
-        const encryptedJson = await readEncryptedKeystore();
-        if (!encryptedJson) return false;
-        const restoredWallet = await unlockEncryptedWallet(encryptedJson, rememberedPassword);
-        setWallet(restoredWallet);
-        setAddress(restoredWallet.address);
-      } catch {
-        // The remembered password no longer opens the vault; the owner has to
-        // sign in again with the wallet password.
+      const candidates = vaultUsesPin()
+        ? [pin, rememberedPassword]
+        : [rememberedPassword, pin];
+      let restoredWallet: WalletSigner | null = null;
+      let openedWithPin = false;
+      for (const candidate of candidates) {
+        if (!candidate) continue;
+        try {
+          restoredWallet = await unlockEncryptedWallet(encryptedJson, candidate);
+          openedWithPin = candidate === pin;
+          break;
+        } catch {
+          // Try the next key.
+        }
+      }
+      if (!restoredWallet) {
+        // Neither key opens the vault; the owner has to sign in again with the
+        // wallet password.
         forgetUnlock();
         return false;
       }
+      if (!openedWithPin) {
+        // The vault was still locked with the password. Re-encrypting it with
+        // the code upgrades this device so the code alone opens the wallet.
+        try {
+          const addresses = await readWalletAddresses();
+          if (addresses) {
+            const reEncrypted = await restoredWallet.encrypt(pin);
+            await writeEncryptedKeystore(reEncrypted, addresses);
+            markVaultUsesPin();
+          }
+        } catch {
+          // The password still opens the vault, so a failed upgrade is harmless.
+        }
+      }
+      setWallet(restoredWallet);
+      setAddress(restoredWallet.address);
     }
     clearSessionLocked();
     markSessionActivity();
@@ -313,18 +349,34 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
     rememberSessionPin(pin);
   }, []);
 
-  const prepareCodeUnlock = useCallback(async (password: string) => {
+  const prepareCodeUnlock = useCallback(async (password: string, pin?: string) => {
     const encryptedJson = await readEncryptedKeystore();
     if (!encryptedJson) return false;
+    let unlockedWallet: WalletSigner;
     try {
       // Proving the password against the keystore is what makes the code usable
       // later: the vault is still encrypted with it, so the code alone cannot
       // open the wallet without this remembered key.
-      await unlockEncryptedWallet(encryptedJson, password);
+      unlockedWallet = await unlockEncryptedWallet(encryptedJson, password);
     } catch {
       return false;
     }
     rememberUnlock(password);
+    // Vaults created before the code became the keystore key are still locked
+    // with the password. Re-encrypting them here upgrades the device so the
+    // code alone opens the wallet from now on.
+    if (pin && !vaultUsesPin()) {
+      try {
+        const addresses = await readWalletAddresses();
+        if (addresses) {
+          const reEncrypted = await unlockedWallet.encrypt(pin);
+          await writeEncryptedKeystore(reEncrypted, addresses);
+          markVaultUsesPin();
+        }
+      } catch {
+        // The password still opens the vault, so a failed upgrade is harmless.
+      }
+    }
     return true;
   }, []);
 
@@ -364,6 +416,7 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
     await deleteEncryptedKeystore();
     forgetUnlock();
     forgetSessionPin();
+    forgetVaultUsesPin();
     clearSessionActivity();
     clearSessionLocked();
     setWallet(null);

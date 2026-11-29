@@ -67,7 +67,7 @@ test('resets the code on the account after confirming the wallet password', asyn
 
   await waitFor(() => expect(setAccountPin).toHaveBeenCalledWith('token-1', '654321'));
   expect(loginAccount).toHaveBeenCalledWith({ password: 'correct horse' });
-  expect(mockPrepareCodeUnlock).toHaveBeenCalledWith('correct horse');
+  expect(mockPrepareCodeUnlock).toHaveBeenCalledWith('correct horse', '654321');
   expect(mockUpdateSessionPin).toHaveBeenCalledWith('654321');
   expect(await screen.findByText(/has been updated/i)).toBeInTheDocument();
 });
