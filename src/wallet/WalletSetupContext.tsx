@@ -36,7 +36,13 @@ import {
   vaultUsesPin,
 } from './sessionUnlock';
 import { readAccountSession, saveAccountSession } from '../services/authSession';
-import { loginAccount, registerAccount, setAccountPin } from '../services/authApi';
+import {
+  fetchAccountVault,
+  loginAccount,
+  registerAccount,
+  saveAccountVault,
+  setAccountPin,
+} from '../services/authApi';
 import { saveWalletRecord } from '../services/walletApi';
 
 type WalletSigner = Wallet | HDNodeWallet;
@@ -107,7 +113,12 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
     Promise.all([readEncryptedKeystore(), readSelectedNetwork(), readWalletAddresses()])
       .then(async ([keystore, savedNetwork, savedAddresses]) => {
         if (!active) return;
-        setHasVault(Boolean(keystore));
+        // A wallet exists when this device has a vault, or when the account has
+        // one stored on the server. The second case is what lets a device that
+        // has never seen the wallet sign in with the code instead of being sent
+        // through onboarding again.
+        const session = readAccountSession();
+        setHasVault(Boolean(keystore) || Boolean(session?.user.hasVault));
         if (savedAddresses) setReceiveAddresses(savedAddresses);
         if (savedNetwork && isWalletNetwork(savedNetwork)) {
           setNetwork(savedNetwork);
@@ -255,6 +266,20 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
       // Sign-in still works with the wallet password if this call fails.
       saveAccountSession(session);
     }
+    try {
+      // The encrypted keystore is stored on the account so the same wallet
+      // opens on any device the owner signs in from. It is encrypted with the
+      // code, which the server only holds as a hash.
+      const user = await saveAccountVault(
+        session.token,
+        encryptedJson,
+        pendingAddresses as unknown as Record<string, string>
+      );
+      saveAccountSession({ token: session.token, user });
+    } catch {
+      // The wallet still works on this device; another device can restore it
+      // from the recovery phrase instead.
+    }
   }, [pendingWallet, pendingAddresses, network]);
 
   const unlockWithPassword = useCallback(async (password: string) => {
@@ -294,7 +319,27 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
     // The remembered password re-opens the vault when the signer is not in
     // memory yet, for example in a new tab or after a browser restart.
     if (!wallet) {
-      const encryptedJson = await readEncryptedKeystore();
+      let encryptedJson = await readEncryptedKeystore();
+      let addresses = await readWalletAddresses();
+      if (!encryptedJson) {
+        // This device has never seen the wallet. The encrypted keystore is
+        // stored on the account, so it is fetched here and the code opens it
+        // exactly as it does on the device that created the wallet.
+        const session = readAccountSession();
+        if (session) {
+          try {
+            const remote = await fetchAccountVault(session.token);
+            if (remote.vault) {
+              encryptedJson = remote.vault;
+              addresses = remote.addresses as unknown as WalletAddresses;
+              await writeEncryptedKeystore(remote.vault, addresses);
+              markVaultUsesPin();
+            }
+          } catch {
+            // Fall through to the "no vault" result below.
+          }
+        }
+      }
       if (!encryptedJson) return false;
       // Wallets created from now on are encrypted with the code, so the code
       // alone opens them on any device. Vaults created before that change are
@@ -325,7 +370,6 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
         // The vault was still locked with the password. Re-encrypting it with
         // the code upgrades this device so the code alone opens the wallet.
         try {
-          const addresses = await readWalletAddresses();
           if (addresses) {
             const reEncrypted = await restoredWallet.encrypt(pin);
             await writeEncryptedKeystore(reEncrypted, addresses);
@@ -337,6 +381,8 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
       }
       setWallet(restoredWallet);
       setAddress(restoredWallet.address);
+      setReceiveAddresses(addresses ?? null);
+      setHasVault(true);
     }
     clearSessionLocked();
     markSessionActivity();
@@ -366,6 +412,7 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
     // with the password, and a code reset on another device leaves this vault
     // on the old code. Re-encrypting here upgrades the device so the code alone
     // opens the wallet from now on.
+    let currentVault = encryptedJson;
     if (pin) {
       let alreadyOpensWithPin = false;
       if (vaultUsesPin()) {
@@ -383,10 +430,29 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
             const reEncrypted = await unlockedWallet.encrypt(pin);
             await writeEncryptedKeystore(reEncrypted, addresses);
             markVaultUsesPin();
+            currentVault = reEncrypted;
           }
         } catch {
           // The password still opens the vault, so a failed upgrade is harmless.
         }
+      }
+    }
+    // Publishing the vault to the account is what lets the same code open this
+    // wallet on another device. It is encrypted with the code, which the server
+    // only holds as a hash.
+    const session = readAccountSession();
+    if (session) {
+      try {
+        const addresses = await readWalletAddresses();
+        const user = await saveAccountVault(
+          session.token,
+          currentVault,
+          (addresses ?? {}) as unknown as Record<string, string>
+        );
+        saveAccountSession({ token: session.token, user });
+      } catch {
+        // The wallet still works on this device; another device can restore it
+        // from the recovery phrase instead.
       }
     }
     return true;

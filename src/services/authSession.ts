@@ -24,13 +24,14 @@ const isStoredSession = (value: unknown): value is StoredSession => {
     typeof user.id === 'string' && typeof user.name === 'string';
 };
 
-/** Older sessions were stored before the account balance existed. */
+/** Older sessions were stored before the account balance and vault existed. */
 const withDefaults = (session: StoredSession): AuthSession => ({
   token: session.token,
   user: {
     ...session.user,
     hasPin: session.user.hasPin === true,
     balance: normalizeAccountBalance(session.user.balance),
+    hasVault: session.user.hasVault === true,
   },
 });
 

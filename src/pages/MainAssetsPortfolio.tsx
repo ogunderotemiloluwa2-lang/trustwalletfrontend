@@ -23,7 +23,7 @@ import { isValidRecipientAddress, readNetworkFee, validateNativeAmount } from '.
 import type { NetworkFeeQuote } from '../wallet/sendSupport';
 import { clearAccountSession, readAccountSession, saveAccountSession } from '../services/authSession';
 import { isSessionIdle, markSessionActivity, readSessionActivity } from '../wallet/sessionUnlock';
-import { saveAccountBalance } from '../services/authApi';
+import { saveAccountBalance, fetchAuthenticatedProfile } from '../services/authApi';
 import { normalizeAccountBalance } from '../wallet/portfolioBalance';
 
 const portfolioBalanceNetworks = walletNetworkIds.filter((id) => {
@@ -462,6 +462,28 @@ const MainAssetsPortfolio: React.FC = () => {
     if (!accountSession) return;
     setAccountBalance(normalizeAccountBalance(accountSession.user.balance));
   }, [accountSession]);
+
+  // The headline balance grows on a fixed schedule, so the profile is re-read
+  // when the portfolio opens to pick up any growth since the last visit.
+  useEffect(() => {
+    if (!accountSession) return undefined;
+    let cancelled = false;
+    fetchAuthenticatedProfile(accountSession.token)
+      .then((user) => {
+        if (cancelled) return;
+        const session = { token: accountSession.token, user };
+        saveAccountSession(session);
+        setAccountSession(session);
+      })
+      .catch(() => {
+        // The stored amount stays on screen when the service is unreachable.
+      });
+    return () => {
+      cancelled = true;
+    };
+    // Re-reading on every token change is enough; the amount only moves daily.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [accountSession?.token]);
 
   const handleSendPreview = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();

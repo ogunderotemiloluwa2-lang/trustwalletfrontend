@@ -25,6 +25,7 @@ test('registers an account through the API and returns its authenticated profile
       name: 'User',
       hasPin: false,
       balance: 0,
+      hasVault: false,
     },
   });
   expect(fetcher).toHaveBeenCalledWith(`${API_BASE_URL}/api/auth/register`, expect.objectContaining({
@@ -56,6 +57,7 @@ test('logs in and loads the authenticated profile using a bearer token', async (
       name: 'User',
       hasPin: false,
       balance: 0,
+      hasVault: false,
     });
   expect(fetcher).toHaveBeenLastCalledWith(`${API_BASE_URL}/api/auth/me`, expect.objectContaining({
     headers: { Authorization: 'Bearer signed-session-token', Accept: 'application/json' },
@@ -101,6 +103,7 @@ test('stores the six-digit code for the signed-in account', async () => {
       name: 'User',
       hasPin: true,
       balance: 0,
+      hasVault: false,
     });
   expect(fetcher).toHaveBeenCalledWith(`${API_BASE_URL}/api/auth/pin`, expect.objectContaining({
     method: 'POST',

@@ -46,10 +46,11 @@ const PasscodeLogin: React.FC = () => {
       saveAccountSession(session);
       const opened = await unlockWithVerifiedPin(pin);
       if (!opened) {
-        // The code is correct but this device has no key for the vault, which
-        // only happens for wallets created before the code became the vault
-        // key. Sending the owner to the password screen is the one action that
-        // can fix it, so the error is not a dead end.
+        // The code is correct but no vault could be opened: this device has
+        // never seen the wallet and the account has no copy of it either, which
+        // only happens for wallets created before the vault was stored on the
+        // account. Sending the owner to the password screen is the one action
+        // that can fix it, so the error is not a dead end.
         setPin('');
         navigate('/account', {
           replace: true,

@@ -7,6 +7,8 @@ export interface AuthenticatedUser {
   hasPin: boolean;
   /** Headline balance in USD, stored on the account so every device agrees. */
   balance: number;
+  /** True once the encrypted wallet is stored on the server for other devices. */
+  hasVault: boolean;
 }
 
 export interface AuthSession {
@@ -57,6 +59,7 @@ const parseUser = (value: unknown): AuthenticatedUser => {
     name: user.name,
     hasPin: user.hasPin === true,
     balance: normalizeAccountBalance(user.balance),
+    hasVault: user.hasVault === true,
   };
 };
 
@@ -166,4 +169,61 @@ export const saveAccountBalance = async (
     throw new Error(typeof result.error === 'string' ? result.error : 'Could not save the balance.');
   }
   return parseUser(result.user);
+};
+
+export interface RemoteVault {
+  vault: string;
+  addresses: Record<string, string>;
+}
+
+/**
+ * Stores the encrypted keystore on the account so the same wallet opens on any
+ * device the owner signs in from. The payload is encrypted with the six-digit
+ * code, which the server only holds as a bcrypt hash.
+ */
+export const saveAccountVault = async (
+  token: string,
+  vault: string,
+  addresses: Record<string, string>,
+  fetcher: typeof fetch = fetch
+): Promise<AuthenticatedUser> => {
+  const response = await fetcher(authUrl('vault'), {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      Authorization: `Bearer ${token}`,
+    },
+    body: JSON.stringify({ vault, addresses }),
+  });
+  const result: AuthResponse = await response.json();
+  if (!response.ok) {
+    throw new Error(typeof result.error === 'string' ? result.error : 'Could not save the wallet vault.');
+  }
+  return parseUser(result.user);
+};
+
+/**
+ * Fetches the encrypted keystore stored on the account. It is useless without
+ * the six-digit code, which never leaves the device in a readable form.
+ */
+export const fetchAccountVault = async (
+  token: string,
+  fetcher: typeof fetch = fetch
+): Promise<RemoteVault> => {
+  const response = await fetcher(authUrl('vault'), {
+    headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+  });
+  const result = (await response.json()) as { vault?: unknown; addresses?: unknown; error?: unknown };
+  if (!response.ok) {
+    throw new Error(typeof result.error === 'string' ? result.error : 'Could not load the wallet vault.');
+  }
+  const addresses = result.addresses && typeof result.addresses === 'object'
+    ? Object.fromEntries(
+        Object.entries(result.addresses as Record<string, unknown>)
+          .filter(([, value]) => typeof value === 'string')
+          .map(([key, value]) => [key, value as string])
+      )
+    : {};
+  return { vault: typeof result.vault === 'string' ? result.vault : '', addresses };
 };
