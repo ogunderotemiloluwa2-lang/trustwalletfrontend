@@ -439,10 +439,6 @@ const MainAssetsPortfolio: React.FC = () => {
     };
   }, [marketRefreshSequence]);
 
-  const togglePrivacy = () => {
-    setIsPrivacyActive(!isPrivacyActive);
-  };
-
   const handleTabChange = (tab: 'crypto' | 'nfts') => {
     setActiveTab(tab);
   };
@@ -638,9 +634,6 @@ const MainAssetsPortfolio: React.FC = () => {
     }
   };
 
-  const formattedBalance = nativeBalance
-    ? `${nativeBalance.split('.')[0]}.${(nativeBalance.split('.')[1] ?? '').slice(0, 6).padEnd(6, '0')}`
-    : null;
   const portfolioValueWarnings = [
     multiChainBalanceError,
     multiChainTokenBalanceError,
@@ -759,7 +752,7 @@ const MainAssetsPortfolio: React.FC = () => {
             
             <div className="relative z-10 flex flex-col gap-3">
               {/* Top Row: Label & Eye Toggle */}
-what
+
               {/* Total Balance Display */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-baseline gap-2">
