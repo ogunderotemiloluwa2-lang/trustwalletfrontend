@@ -22,8 +22,8 @@ requires a rebuild.
 
 ## Accounts and sign-in
 
-- Account data (display name, password hash, six-digit code hash, headline
-  balance, wallet records) lives in MongoDB. Nothing about the user is written to
+- Account data (display name, password hash, six-digit code hash, wallet records)
+  lives in MongoDB. Nothing about the user is written to
   `localStorage`.
 - Creating a wallet asks for a wallet password **and** a six-digit code. The
   password signs the account in; the code opens the encrypted wallet.
@@ -36,12 +36,10 @@ requires a rebuild.
   device and returns to the password screen.
 - Once an account exists the app opens on the sign-in screen, never on wallet
   setup again.
-- The headline balance is stored on the account, so it is the same on every
-  device and is never reset by signing out or by removing a wallet from a device.
-  It starts at `$5,845` and grows once every 24 hours by a random amount of at
-  most `$200`, ramping up to that ceiling over the first 30 days. The amount is
-  derived from the account and the day, so it never changes when the app is
-  refreshed.
+- The portfolio total is calculated from on-chain token holdings and live
+  market prices. It shows a loading state while balances/prices are fetched and
+  reports when providers or prices are unavailable; it does not invent or grow
+  funds over time.
 - The session token and the remembered unlock state use `localStorage`, so the
   owner keeps signing in once per device; the lock flag and the idle clock use
   `sessionStorage`, so a fresh tab starts locked.

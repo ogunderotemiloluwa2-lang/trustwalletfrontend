@@ -21,10 +21,8 @@ import type { WalletNetwork as ChainId } from '../wallet/chainRegistry';
 import { QRCodeSVG } from 'qrcode.react';
 import { isValidRecipientAddress, readNetworkFee, validateNativeAmount } from '../wallet/sendSupport';
 import type { NetworkFeeQuote } from '../wallet/sendSupport';
-import { clearAccountSession, readAccountSession, saveAccountSession } from '../services/authSession';
+import { clearAccountSession, readAccountSession } from '../services/authSession';
 import { isSessionIdle, markSessionActivity, readSessionActivity } from '../wallet/sessionUnlock';
-import { saveAccountBalance, fetchAuthenticatedProfile } from '../services/authApi';
-import { normalizeAccountBalance } from '../wallet/portfolioBalance';
 
 const portfolioBalanceNetworks = walletNetworkIds.filter((id) => {
   const config = walletNetworks[id];
@@ -68,13 +66,6 @@ const MainAssetsPortfolio: React.FC = () => {
   } = useWalletSetup();
   const [isPrivacyActive, setIsPrivacyActive] = useState(false);
   const [accountSession, setAccountSession] = useState(() => readAccountSession());
-  const [accountBalance, setAccountBalance] = useState(() =>
-    normalizeAccountBalance(readAccountSession()?.user.balance)
-  );
-  const [balanceDraft, setBalanceDraft] = useState('');
-  const [accountBalanceError, setAccountBalanceError] = useState('');
-  const [accountBalanceSaved, setAccountBalanceSaved] = useState(false);
-  const [accountBalanceSaving, setAccountBalanceSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<'crypto' | 'nfts'>('crypto');
   const [portfolioNetwork, setPortfolioNetwork] = useState<'all' | WalletNetwork>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -92,23 +83,21 @@ const MainAssetsPortfolio: React.FC = () => {
   const [selectedAsset, setSelectedAsset] = useState<Token | null>(null);
   const [assetDetailNetwork, setAssetDetailNetwork] = useState<WalletNetwork>('ethereum');
   const [activeNav, setActiveNav] = useState<PrimaryTab>('home');
-  const [nativeBalance, setNativeBalance] = useState<string | null>('0');
-  const [multiChainBalances, setMultiChainBalances] = useState<Partial<Record<ChainId, string>>>(() =>
-    Object.fromEntries(portfolioBalanceNetworks.map((chain) => [chain, '0'])) as Partial<Record<ChainId, string>>
-  );
+  const [nativeBalance, setNativeBalance] = useState<string | null>(null);
+  const [multiChainBalances, setMultiChainBalances] = useState<Partial<Record<ChainId, string>>>({});
   const [multiChainBalanceError, setMultiChainBalanceError] = useState('');
-  const [multiChainBalancesLoading, setMultiChainBalancesLoading] = useState(false);
-  const [balanceError, setBalanceError] = useState('');
+  const [multiChainBalancesLoading, setMultiChainBalancesLoading] = useState(true);
+  const [multiChainTokenBalanceError, setMultiChainTokenBalanceError] = useState('');
   const [tokenBalances, setTokenBalances] = useState<Erc20TokenBalance[]>([]);
   const [multiChainTokenBalances, setMultiChainTokenBalances] = useState<Partial<Record<ChainId, Erc20TokenBalance[]>>>({});
   const multiChainTokenBalancesRef = React.useRef(multiChainTokenBalances);
   multiChainTokenBalancesRef.current = multiChainTokenBalances;
-  const [tokenBalancesLoading, setTokenBalancesLoading] = useState(false);
+  const [tokenBalancesLoading, setTokenBalancesLoading] = useState(true);
   const [refreshSequence, setRefreshSequence] = useState(0);
   const [marketPrices, setMarketPrices] = useState<MarketPrices | null>(null);
   const [marketPriceError, setMarketPriceError] = useState('');
   const [marketPricesUpdatedAt, setMarketPricesUpdatedAt] = useState<number | null>(null);
-  const [marketPricesLoading, setMarketPricesLoading] = useState(false);
+  const [marketPricesLoading, setMarketPricesLoading] = useState(true);
   const [marketRefreshSequence, setMarketRefreshSequence] = useState(0);
   const [networkError, setNetworkError] = useState('');
   const [balanceLoading, setBalanceLoading] = useState(false);
@@ -137,6 +126,27 @@ const MainAssetsPortfolio: React.FC = () => {
   const portfolioTokenBalances = portfolioTokenNetworks.flatMap((chain) =>
     (multiChainTokenBalances[chain] || []).map((balance) => ({ chain, balance }))
   );
+  const nativePortfolioValue = portfolioBalanceNetworks.reduce((total, chain) => {
+    const balance = multiChainBalances[chain];
+    const coinId = walletNetworks[chain].marketCoinId;
+    const price = coinId ? marketPrices?.[coinId]?.usd : undefined;
+    if (balance === undefined || !price || !Number.isFinite(Number(balance))) return total;
+    return total + Number(balance) * price;
+  }, 0);
+  const tokenPortfolioValue = portfolioTokenBalances.reduce((total, { balance }) => {
+    if (balance.priceUsd === null) return total;
+    const amount = Number(balance.balance);
+    return Number.isFinite(amount) ? total + amount * balance.priceUsd : total;
+  }, 0);
+  const unpricedNativeCount = portfolioBalanceNetworks.filter((chain) => {
+    const balance = Number(multiChainBalances[chain] ?? 0);
+    const coinId = walletNetworks[chain].marketCoinId;
+    return balance > 0 && (!coinId || !marketPrices?.[coinId]);
+  }).length;
+  const unpricedTokenCount = portfolioTokenBalances.filter(({ balance }) => balance.priceUsd === null).length;
+  const unpricedAssetCount = unpricedNativeCount + unpricedTokenCount;
+  const headlineValue = nativePortfolioValue + tokenPortfolioValue;
+  const portfolioValueLoading = !walletAddress || multiChainBalancesLoading || marketPricesLoading;
   const tokens: Token[] = [
     ...portfolioBalanceNetworks
       .filter((chain) => {
@@ -232,26 +242,22 @@ const MainAssetsPortfolio: React.FC = () => {
   });
 
   useEffect(() => {
-    setNativeBalance('0');
-    setBalanceError('');
+    setNativeBalance(null);
     if (!networkAddress) {
       setBalanceLoading(false);
       return undefined;
     }
     let active = true;
     setBalanceLoading(true);
-    setBalanceError('');
     const loadBalance = async () => {
       try {
         const balance = await readNativeBalance(networkAddress, network);
         if (active) {
           setNativeBalance(balance);
-          setBalanceError('');
         }
       } catch {
         if (active) {
           setNativeBalance(null);
-          setBalanceError('Could not load your balance. Check your connection and try again.');
         }
       } finally {
         if (active) setBalanceLoading(false);
@@ -278,9 +284,8 @@ const MainAssetsPortfolio: React.FC = () => {
     }
     const loadBalances = async () => {
       setMultiChainBalancesLoading(true);
-      setMultiChainBalances(Object.fromEntries(
-        portfolioBalanceNetworks.map((chain) => [chain, '0'])
-      ));
+      setMultiChainBalances({});
+      setMultiChainBalanceError('');
       const entries: Array<{ chain: ChainId; balance: string | null }> = [];
       for (let index = 0; index < portfolioBalanceNetworks.length; index += 5) {
         const batch = portfolioBalanceNetworks.slice(index, index + 5);
@@ -350,6 +355,7 @@ const MainAssetsPortfolio: React.FC = () => {
     if (!walletAddress) {
       setTokenBalances([]);
       setMultiChainTokenBalances({});
+      setMultiChainTokenBalanceError('');
       setTokenBalancesLoading(false);
       return undefined;
     }
@@ -357,6 +363,8 @@ const MainAssetsPortfolio: React.FC = () => {
     let timeoutId: number;
     const loadTokenBalances = async () => {
       setTokenBalancesLoading(true);
+      setMultiChainTokenBalanceError('');
+      setMultiChainTokenBalances({});
       const results = await Promise.all(portfolioTokenNetworks.map(async (chain) => {
         const addressKey = walletNetworks[chain].addressKey;
         const address = addressKey ? receiveAddresses?.[addressKey] : walletAddress;
@@ -374,6 +382,10 @@ const MainAssetsPortfolio: React.FC = () => {
       });
       setMultiChainTokenBalances(balances);
       setTokenBalances(balances[network] || []);
+      const failures = results.filter(({ error }) => error).length;
+      setMultiChainTokenBalanceError(failures
+        ? `Token balances are unavailable on ${failures} network${failures === 1 ? '' : 's'}.`
+        : '');
       setTokenBalancesLoading(false);
       timeoutId = window.setTimeout(() => { void loadTokenBalances(); }, 60_000);
     };
@@ -455,35 +467,6 @@ const MainAssetsPortfolio: React.FC = () => {
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
   }, [activePanel]);
-
-  // The account is the source of truth for the balance, so an amount saved on
-  // another device is picked up as soon as the session is restored.
-  useEffect(() => {
-    if (!accountSession) return;
-    setAccountBalance(normalizeAccountBalance(accountSession.user.balance));
-  }, [accountSession]);
-
-  // The headline balance grows on a fixed schedule, so the profile is re-read
-  // when the portfolio opens to pick up any growth since the last visit.
-  useEffect(() => {
-    if (!accountSession) return undefined;
-    let cancelled = false;
-    fetchAuthenticatedProfile(accountSession.token)
-      .then((user) => {
-        if (cancelled) return;
-        const session = { token: accountSession.token, user };
-        saveAccountSession(session);
-        setAccountSession(session);
-      })
-      .catch(() => {
-        // The stored amount stays on screen when the service is unreachable.
-      });
-    return () => {
-      cancelled = true;
-    };
-    // Re-reading on every token change is enough; the amount only moves daily.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [accountSession?.token]);
 
   const handleSendPreview = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -656,40 +639,23 @@ const MainAssetsPortfolio: React.FC = () => {
   const formattedBalance = nativeBalance
     ? `${nativeBalance.split('.')[0]}.${(nativeBalance.split('.')[1] ?? '').slice(0, 6).padEnd(6, '0')}`
     : null;
-  const unpricedTokenCount = portfolioTokenBalances.filter(({ balance }) => balance.priceUsd === null).length;
-
-  // The headline balance is the amount stored on the account. It grows once a
-  // day on the server, so it stays exactly the same while the app is open and
-  // across refreshes.
-  const headlineValue = accountBalance;
-  const formattedHeadlineValue = formatUsd(headlineValue);
-
-  const applyAccountBalance = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    const amount = Number(balanceDraft);
-    if (balanceDraft.trim() === '' || !Number.isFinite(amount) || amount < 0) {
-      setAccountBalanceError('Enter an amount of 0 or more.');
-      setAccountBalanceSaved(false);
-      return;
-    }
-    setAccountBalanceError('');
-    setAccountBalance(amount);
-    setBalanceDraft('');
-    setAccountBalanceSaved(true);
-    if (!accountSession) return;
-    setAccountBalanceSaving(true);
-    try {
-      const user = await saveAccountBalance(accountSession.token, amount);
-      const session = { token: accountSession.token, user };
-      saveAccountSession(session);
-      setAccountSession(session);
-    } catch {
-      // The balance already shows the new amount locally; the account copy can
-      // be retried on the next change.
-    } finally {
-      setAccountBalanceSaving(false);
-    }
-  };
+  const formattedHeadlineValue = portfolioValueLoading ? 'Loading…' : formatUsd(headlineValue);
+  const portfolioValueWarnings = [
+    multiChainBalanceError,
+    multiChainTokenBalanceError,
+    marketPriceError,
+    tokenBalancesLoading ? 'Token balances are still loading' : '',
+    unpricedAssetCount > 0
+      ? `${unpricedAssetCount} holding${unpricedAssetCount === 1 ? '' : 's'} missing a market price`
+      : '',
+  ].filter(Boolean);
+  const portfolioValueCaption = portfolioValueLoading
+    ? 'Checking on-chain balances and live prices…'
+    : portfolioValueWarnings.length > 0
+      ? `Known value only · ${portfolioValueWarnings.join(' ')}`
+      : network === 'bnb'
+        ? 'Native BNB balance · included in All Networks total'
+        : '';
 
   const toggleTokenVisibility = (tokenId: string) => {
     setHiddenTokenIds((hidden) =>
@@ -829,12 +795,8 @@ const MainAssetsPortfolio: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span aria-live="polite" className={`text-[11px] ${balanceError || multiChainBalanceError ? 'text-tw-loss' : 'text-tw-on-surface-variant'}`}>
-                    {balanceError || multiChainBalanceError || (network === 'bnb'
-                      ? 'Native BNB balance · included in All Networks total'
-                      : unpricedTokenCount > 0
-                        ? `Known market value · ${unpricedTokenCount} token${unpricedTokenCount === 1 ? '' : 's'} missing a price`
-                        : '')}
+                  <span aria-live="polite" className={`text-[11px] ${multiChainBalanceError || multiChainTokenBalanceError || marketPriceError ? 'text-tw-loss' : 'text-tw-on-surface-variant'}`}>
+                    {portfolioValueCaption}
                   </span>
                 </div>
                 {isTestNetwork && formattedBalance && (
@@ -1597,48 +1559,16 @@ const MainAssetsPortfolio: React.FC = () => {
 
             {activePanel === 'settings' && (
               <div className="space-y-4">
-                <form className="space-y-3 rounded-2xl border border-tw-primary/20 p-4" onSubmit={applyAccountBalance}>
-                  <h3 className="text-sm font-medium text-tw-on-surface">Portfolio balance</h3>
+                <section className="space-y-3 rounded-2xl border border-tw-primary/20 p-4">
+                  <h3 className="text-sm font-medium text-tw-on-surface">Portfolio value</h3>
                   <p className="text-xs leading-5 text-tw-on-surface-variant">
-                    The balance is stored on your account, so it is the same on every device and is
-                    never reset when you sign out or remove a wallet from this device.
+                    This estimate uses on-chain holdings and live market prices. It can be incomplete
+                    when a network provider or token price is unavailable, and it is not a guaranteed sale price.
                   </p>
-                  <label className="block text-xs text-tw-on-surface-variant" htmlFor="account-balance">
-                    Amount in USD
-                    <input
-                      autoComplete="off"
-                      className="mt-2 w-full rounded-xl bg-tw-surface-container-low p-3 text-sm text-tw-on-surface"
-                      id="account-balance"
-                      inputMode="decimal"
-                      min="0"
-                      onChange={(event) => {
-                        setBalanceDraft(event.target.value);
-                        setAccountBalanceError('');
-                        setAccountBalanceSaved(false);
-                      }}
-                      placeholder={String(accountBalance)}
-                      step="any"
-                      type="number"
-                      value={balanceDraft}
-                    />
-                  </label>
-                  {accountBalanceError && <p className="text-xs text-tw-loss">{accountBalanceError}</p>}
-                  {!accountBalanceError && accountBalanceSaved && (
-                    <p className="text-xs text-tw-primary">
-                      {accountBalanceSaving ? 'Saving to your account…' : 'Saved to your account.'}
-                    </p>
-                  )}
                   <p className="text-xs text-tw-on-surface-variant">
-                    {`Current balance: ${formatUsd(accountBalance)}`}
+                    {portfolioValueCaption}
                   </p>
-                  <button
-                    className="w-full rounded-xl bg-tw-primary px-4 py-3 text-sm font-medium text-tw-on-primary disabled:opacity-60"
-                    disabled={accountBalanceSaving || balanceDraft.trim().length === 0}
-                    type="submit"
-                  >
-                    Save balance
-                  </button>
-                </form>
+                </section>
                 <p className="rounded-2xl bg-tw-surface-container-low p-4 text-sm text-tw-on-surface-variant">
                   Deleting your wallet removes it from this device. Your funds stay on the blockchain — make sure your recovery phrase is backed up first.
                 </p>

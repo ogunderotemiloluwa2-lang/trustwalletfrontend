@@ -1,5 +1,4 @@
 import { AuthenticatedUser, AuthSession } from './authApi';
-import { normalizeAccountBalance } from '../wallet/portfolioBalance';
 
 /**
  * Holds the signed-in account so the owner signs in once per device.
@@ -24,13 +23,13 @@ const isStoredSession = (value: unknown): value is StoredSession => {
     typeof user.id === 'string' && typeof user.name === 'string';
 };
 
-/** Older sessions were stored before the account balance and vault existed. */
+/** Normalises older sessions that predate the six-digit code and remote vault. */
 const withDefaults = (session: StoredSession): AuthSession => ({
   token: session.token,
   user: {
-    ...session.user,
+    id: session.user.id,
+    name: session.user.name,
     hasPin: session.user.hasPin === true,
-    balance: normalizeAccountBalance(session.user.balance),
     hasVault: session.user.hasVault === true,
   },
 });

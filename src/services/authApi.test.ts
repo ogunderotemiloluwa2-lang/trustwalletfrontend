@@ -1,6 +1,5 @@
 import {
   API_BASE_URL,
-  fetchAuthenticatedProfile,
   loginAccount,
   registerAccount,
   setAccountPin,
@@ -24,7 +23,6 @@ test('registers an account through the API and returns its authenticated profile
       id: 'user-1',
       name: 'User',
       hasPin: false,
-      balance: 0,
       hasVault: false,
     },
   });
@@ -34,34 +32,19 @@ test('registers an account through the API and returns its authenticated profile
   }));
 });
 
-test('logs in and loads the authenticated profile using a bearer token', async () => {
-  const fetcher = jest.fn()
-    .mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({
-        token: 'signed-session-token',
-        user: { id: 'user-1', name: 'User', hasPin: false },
-      }),
-    })
-    .mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ user: { id: 'user-1', name: 'User', hasPin: false } }),
-    });
+test('logs in and returns the authenticated profile', async () => {
+  const fetcher = jest.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({
+      token: 'signed-session-token',
+      user: { id: 'user-1', name: 'User', hasPin: false },
+    }),
+  });
 
-  await expect(loginAccount({
-    password: 'a secure password',
-  }, fetcher as typeof fetch)).resolves.toMatchObject({ token: 'signed-session-token' });
-  await expect(fetchAuthenticatedProfile('signed-session-token', fetcher as typeof fetch))
-    .resolves.toEqual({
-      id: 'user-1',
-      name: 'User',
-      hasPin: false,
-      balance: 0,
-      hasVault: false,
-    });
-  expect(fetcher).toHaveBeenLastCalledWith(`${API_BASE_URL}/api/auth/me`, expect.objectContaining({
-    headers: { Authorization: 'Bearer signed-session-token', Accept: 'application/json' },
-  }));
+  await expect(loginAccount({ password: 'a secure password' }, fetcher as typeof fetch)).resolves.toEqual({
+    token: 'signed-session-token',
+    user: { id: 'user-1', name: 'User', hasPin: false, hasVault: false },
+  });
 });
 
 test('surfaces authentication API validation errors', async () => {
@@ -102,7 +85,6 @@ test('stores the six-digit code for the signed-in account', async () => {
       id: 'user-1',
       name: 'User',
       hasPin: true,
-      balance: 0,
       hasVault: false,
     });
   expect(fetcher).toHaveBeenCalledWith(`${API_BASE_URL}/api/auth/pin`, expect.objectContaining({

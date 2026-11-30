@@ -4,7 +4,7 @@ const SESSION_KEY = 'account-session';
 
 const validSession = {
   token: 'header.payload.signature',
-  user: { id: 'user_1', name: 'Ada', hasPin: false, balance: 0, hasVault: false },
+  user: { id: 'user_1', name: 'Ada', hasPin: false, hasVault: false },
 };
 
 describe('account session storage', () => {

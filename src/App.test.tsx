@@ -175,11 +175,10 @@ test('All Networks aggregates balances across multiple chains', async () => {
       expect(container.querySelector('[data-symbol="BTC"]')).toBeInTheDocument();
     });
 
-    // The headline is the account balance, which stays put across refreshes.
     await waitFor(() => {
-      expect(container.querySelector('#portfolio-balance')).toHaveTextContent('$0.00');
+      expect(container.querySelector('#portfolio-balance')).toHaveTextContent('$210.00');
     });
-    expect(screen.queryByText(/live wallet value/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/demo balance|simulated balance/i)).not.toBeInTheDocument();
   } finally {
     readNativeBalance.mockResolvedValue('0');
     fetchMarketPrices.mockImplementation((coins: string[]) =>
@@ -283,7 +282,7 @@ test('portfolio defaults to All Networks and supports an independent chain filte
   const { container } = await renderPortfolio();
 
   await waitFor(() => {
-    expect(container.querySelector('#portfolio-balance')).toHaveTextContent('$0.00');
+    expect(container.querySelector('#portfolio-balance')).toHaveTextContent('Loading…');
   });
   expect(screen.getByRole('button', { name: 'All Networks' })).toHaveAttribute('aria-pressed', 'true');
   // Bitcoin is always listed even before it holds a balance; other unfunded
@@ -313,7 +312,7 @@ test('selecting BNB Chain shows the live native BNB asset instead of Ethereum as
   });
   expect(container.querySelector('[data-symbol="BNB"]')).toBeInTheDocument();
   expect(container.querySelector('[data-symbol="ETH"]')).not.toBeInTheDocument();
-  expect(screen.getByText(/Native BNB balance/i)).toBeInTheDocument();
+  expect(container.querySelector('#portfolio-balance')).toBeInTheDocument();
 });
 
 test('swap panel only provides a non-network preview', async () => {
