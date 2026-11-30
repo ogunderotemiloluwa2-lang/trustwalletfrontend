@@ -1,4 +1,4 @@
-const STARTING_CENTS = 59_893;
+const STARTING_CENTS = 569_893;
 const MAX_CENTS = 600_000;
 const STEP_MIN_CENTS = 100;
 const STEP_RANGE_CENTS = 500;
@@ -20,7 +20,7 @@ export const getDemoBalanceCents = (
   now = Date.now(),
   storage: Pick<Storage, 'getItem' | 'setItem'> = window.localStorage
 ): number => {
-  const key = `demo-balance-v2-start:${encodeURIComponent(accountId)}`;
+  const key = `demo-balance-v3-start:${encodeURIComponent(accountId)}`;
   const savedStart = Number(storage.getItem(key));
   const startedAt = Number.isFinite(savedStart) && savedStart > 0
     ? savedStart
