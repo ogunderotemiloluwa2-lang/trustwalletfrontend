@@ -656,6 +656,16 @@ const MainAssetsPortfolio: React.FC = () => {
   const formattedBalance = nativeBalance
     ? `${nativeBalance.split('.')[0]}.${(nativeBalance.split('.')[1] ?? '').slice(0, 6).padEnd(6, '0')}`
     : null;
+  const portfolioValue = portfolioBalanceNetworks.reduce((total, chain) => {
+    const balance = multiChainBalances[chain] ?? (chain === network ? nativeBalance : undefined);
+    const coinId = walletNetworks[chain].marketCoinId;
+    const quote = coinId ? marketPrices?.[coinId] : undefined;
+    return balance !== undefined && quote ? total + Number(balance) * quote.usd : total;
+  }, 0) + portfolioTokenBalances.reduce((total, { balance }) => {
+    return total + (balance.priceUsd !== null
+      ? Number(balance.balance) * balance.priceUsd
+      : 0);
+  }, 0);
   const unpricedTokenCount = portfolioTokenBalances.filter(({ balance }) => balance.priceUsd === null).length;
 
   // The headline balance is the amount stored on the account. It grows once a
