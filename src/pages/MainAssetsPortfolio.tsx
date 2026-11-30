@@ -65,7 +65,6 @@ const MainAssetsPortfolio: React.FC = () => {
     lockWithPassword,
     deleteVault,
   } = useWalletSetup();
-  const [isPrivacyActive, setIsPrivacyActive] = useState(false);
   const [accountSession, setAccountSession] = useState(() => readAccountSession());
   const [demoBalanceCents, setDemoBalanceCents] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<'crypto' | 'nfts'>('crypto');
@@ -108,8 +107,6 @@ const MainAssetsPortfolio: React.FC = () => {
   const [deleteError, setDeleteError] = useState('');
   const [deletingWallet, setDeletingWallet] = useState(false);
   const [receiveAsset, setReceiveAsset] = useState<ReceiveAsset>('ethereum');
-  const hiddenBalance = '••••••••';
-
   useEffect(() => {
     if (!accountSession) {
       setDemoBalanceCents(null);
@@ -761,11 +758,9 @@ const MainAssetsPortfolio: React.FC = () => {
                     id="portfolio-balance"
                     aria-busy={demoBalanceCents === null}
                   >
-                    {isPrivacyActive
-                      ? hiddenBalance
-                      : demoBalanceCents !== null
-                        ? formatUsd(demoBalanceCents / 100)
-                        : <span aria-label="Loading portfolio value" className="inline-flex h-6 w-6 animate-spin rounded-full border-2 border-tw-on-surface-variant/30 border-t-tw-on-surface-variant" role="status" />}
+                    {demoBalanceCents !== null
+                      ? formatUsd(demoBalanceCents / 100)
+                      : <span aria-label="Loading portfolio value" className="inline-flex h-6 w-6 animate-spin rounded-full border-2 border-tw-on-surface-variant/30 border-t-tw-on-surface-variant" role="status" />}
                   </span>
                   <span className="font-display font-normal text-[11px] text-tw-on-surface-variant">
                     USD
