@@ -20,6 +20,7 @@ jest.mock('../services/authApi', () => ({
 jest.mock('../services/authSession', () => ({
   saveAccountSession: jest.fn(),
   clearAccountSession: jest.fn(),
+  readAccountSession: jest.fn(),
 }));
 
 jest.mock('../wallet/WalletSetupContext', () => ({
@@ -32,7 +33,7 @@ jest.mock('../wallet/WalletSetupContext', () => ({
 }));
 
 const { loginAccount, setAccountPin } = jest.requireMock('../services/authApi');
-const { clearAccountSession } = jest.requireMock('../services/authSession');
+const { clearAccountSession, readAccountSession } = jest.requireMock('../services/authSession');
 
 const typeCode = (label: string, code: string) => {
   fireEvent.change(screen.getByLabelText(`${label} digit 1`), { target: { value: code } });
@@ -41,6 +42,10 @@ const typeCode = (label: string, code: string) => {
 beforeEach(() => {
   jest.clearAllMocks();
   mockPrepareCodeUnlock.mockResolvedValue(true);
+  readAccountSession.mockReturnValue({
+    token: 'token-1',
+    user: { id: '000000000000000000000001', name: 'Owner', hasPin: true, balance: 0, hasVault: true },
+  });
 });
 
 test('the back arrow signs out and returns to the password screen', () => {
@@ -70,6 +75,26 @@ test('resets the code on the account after confirming the wallet password', asyn
   expect(mockPrepareCodeUnlock).toHaveBeenCalledWith('correct horse', '654321');
   expect(mockUpdateSessionPin).toHaveBeenCalledWith('654321');
   expect(await screen.findByText(/has been updated/i)).toBeInTheDocument();
+});
+
+test('verifies a code against the signed-in account before opening its wallet', async () => {
+  loginAccount.mockResolvedValue({
+    token: 'refreshed-token',
+    user: { id: '000000000000000000000001', name: 'Owner', hasPin: true, balance: 0, hasVault: true },
+  });
+  mockUnlockWithVerifiedPin.mockResolvedValue(true);
+
+  render(<PasscodeLogin />);
+  typeCode('Six-digit code', '123456');
+  fireEvent.click(screen.getByRole('button', { name: /unlock wallet/i }));
+
+  await waitFor(() => {
+    expect(loginAccount).toHaveBeenCalledWith({
+      pin: '123456',
+      accountId: '000000000000000000000001',
+    });
+  });
+  expect(mockUnlockWithVerifiedPin).toHaveBeenCalledWith('123456');
 });
 
 test('refuses to save when the two codes do not match', async () => {

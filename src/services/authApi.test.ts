@@ -75,7 +75,7 @@ test('surfaces authentication API validation errors', async () => {
   }, fetcher as typeof fetch)).rejects.toThrow('That wallet password is not recognised.');
 });
 
-test('signs in with the six-digit code instead of the password', async () => {
+test('signs in with a six-digit code scoped to a known account', async () => {
   const fetcher = jest.fn().mockResolvedValue({
     ok: true,
     json: async () => ({
@@ -84,10 +84,10 @@ test('signs in with the six-digit code instead of the password', async () => {
     }),
   });
 
-  await expect(loginAccount({ pin: '123456' }, fetcher as typeof fetch))
+  await expect(loginAccount({ pin: '123456', accountId: 'account-1' }, fetcher as typeof fetch))
     .resolves.toMatchObject({ user: { hasPin: true } });
   expect(fetcher).toHaveBeenCalledWith(`${API_BASE_URL}/api/auth/login`, expect.objectContaining({
-    body: JSON.stringify({ password: '', pin: '123456' }),
+    body: JSON.stringify({ password: '', pin: '123456', accountId: 'account-1' }),
   }));
 });
 

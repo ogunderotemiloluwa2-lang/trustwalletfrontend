@@ -5,16 +5,16 @@ import PinInput from '../components/common/PinInput';
 import PasswordField from '../components/common/PasswordField';
 import CreateAccountLink from '../components/common/CreateAccountLink';
 import { loginAccount, setAccountPin } from '../services/authApi';
-import { clearAccountSession, saveAccountSession } from '../services/authSession';
+import { clearAccountSession, readAccountSession, saveAccountSession } from '../services/authSession';
 import { useWalletSetup } from '../wallet/WalletSetupContext';
 
 /** How long the round spinner stays up once the code is accepted. */
 const UNLOCK_SPINNER_MS = 2500;
 
 /**
- * Opens the encrypted wallet. The six-digit code is the only credential here:
- * the wallet password is used once to sign in, and the recovery phrase restores
- * the account on a new device.
+ * Opens the encrypted wallet with the six-digit code. The wallet password
+ * identifies the account on a new device; the account id scopes the code to
+ * the correct wallet when refreshing a known device's session.
  *
  * The code is verified against the account stored in MongoDB, so it works on
  * any device the owner signs in on, not just the one that created the wallet.
@@ -40,9 +40,14 @@ const PasscodeLogin: React.FC = () => {
     setNotice('');
     setBusy(true);
     try {
-      // The server holds the authoritative hash of the code, so the account is
-      // signed in with it before the local vault is opened.
-      const session = await loginAccount({ pin });
+      // The account id scopes this code to the wallet owner. A PIN alone is
+      // not unique across accounts and must never select an arbitrary wallet.
+      const currentSession = readAccountSession();
+      if (!currentSession) {
+        navigate('/account', { replace: true });
+        return;
+      }
+      const session = await loginAccount({ pin, accountId: currentSession.user.id });
       saveAccountSession(session);
       const opened = await unlockWithVerifiedPin(pin);
       if (!opened) {

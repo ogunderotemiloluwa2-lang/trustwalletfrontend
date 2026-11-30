@@ -95,21 +95,21 @@ export const registerAccount = (
 }, fetcher);
 
 /**
- * Signs in with the six-digit code, or with the wallet password when the code
- * has been forgotten. There is no email address: the server locates the account
- * from the credential itself.
+ * Signs in with the wallet password on a new device, or refreshes a known
+ * account's session with its account id and six-digit code.
  */
 export const loginAccount = (
-  input: { password?: string; pin?: string },
+  input: { password?: string; pin?: string; accountId?: string },
   fetcher: typeof fetch = fetch
 ): Promise<AuthSession> => request('login', {
   password: input.password || '',
   pin: input.pin || '',
+  accountId: input.accountId || '',
 }, fetcher);
 
 /**
- * Stores the six-digit code that replaces the password for later sign-ins. The
- * code is hashed on the server and never kept in the browser.
+ * Stores the six-digit wallet code. The code is hashed on the server and never
+ * kept there in readable form.
  */
 export const setAccountPin = async (
   token: string,
