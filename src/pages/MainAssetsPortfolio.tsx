@@ -668,10 +668,12 @@ const MainAssetsPortfolio: React.FC = () => {
   }, 0);
   const unpricedTokenCount = portfolioTokenBalances.filter(({ balance }) => balance.priceUsd === null).length;
 
-  // The headline balance is the amount stored on the account plus whatever the
-  // wallet really holds.
-  const headlineValue = accountBalance + (Number.isFinite(portfolioValue) ? portfolioValue : 0);
+  // The headline balance is the amount stored on the account. It grows once a
+  // day on the server, so it stays exactly the same while the app is open and
+  // across refreshes. The live wallet value is shown separately below.
+  const headlineValue = accountBalance;
   const formattedHeadlineValue = formatUsd(headlineValue);
+  const formattedPortfolioValue = Number.isFinite(portfolioValue) ? formatUsd(portfolioValue) : null;
 
   const applyAccountBalance = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -844,6 +846,11 @@ const MainAssetsPortfolio: React.FC = () => {
                       : unpricedTokenCount > 0
                         ? `Known market value · ${unpricedTokenCount} token${unpricedTokenCount === 1 ? '' : 's'} missing a price`
                         : '')}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="text-[10px] text-tw-on-surface-variant">
+                    {`Account balance ${formatUsd(accountBalance)} · live wallet value ${formattedPortfolioValue ?? '—'}`}
                   </span>
                 </div>
                 {isTestNetwork && formattedBalance && (

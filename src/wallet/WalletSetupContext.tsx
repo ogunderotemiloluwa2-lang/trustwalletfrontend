@@ -91,6 +91,20 @@ interface WalletSetupContextValue {
 
 const WalletSetupContext = createContext<WalletSetupContextValue | null>(null);
 
+/**
+ * The account stores the receive addresses as a plain string map, so a vault
+ * fetched from it is only usable when the map still carries the addresses the
+ * wallet was created with. An empty map would otherwise overwrite the ones on
+ * this device and leave the receive screen blank.
+ */
+const toWalletAddresses = (value: unknown): WalletAddresses | undefined => {
+  if (!value || typeof value !== 'object') return undefined;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, address]) => typeof address === 'string' && address.length > 0);
+  if (entries.length === 0) return undefined;
+  return Object.fromEntries(entries) as unknown as WalletAddresses;
+};
+
 export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ children }) => {
   const [address, setAddress] = useState<string | null>(null);
   const [receiveAddresses, setReceiveAddresses] = useState<WalletAddresses | null>(null);
@@ -347,8 +361,10 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
             const remote = await fetchAccountVault(session.token);
             if (remote.vault) {
               encryptedJson = remote.vault;
-              addresses = remote.addresses as unknown as WalletAddresses;
-              await writeEncryptedKeystore(remote.vault, addresses);
+              addresses = toWalletAddresses(remote.addresses);
+              if (addresses) {
+                await writeEncryptedKeystore(remote.vault, addresses);
+              }
               markVaultUsesPin();
             }
           } catch {
@@ -462,8 +478,10 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
           if (remote.vault) {
             const unlockedWallet = await unlockEncryptedWallet(remote.vault, password);
             const reEncrypted = await unlockedWallet.encrypt(pin);
-            const addresses = remote.addresses as unknown as WalletAddresses;
-            await writeEncryptedKeystore(reEncrypted, addresses);
+            const addresses = toWalletAddresses(remote.addresses);
+            if (addresses) {
+              await writeEncryptedKeystore(reEncrypted, addresses);
+            }
             markVaultUsesPin();
             const user = await saveAccountVault(session.token, reEncrypted, remote.addresses);
             saveAccountSession({ token: session.token, user });

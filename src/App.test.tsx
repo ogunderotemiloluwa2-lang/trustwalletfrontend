@@ -175,10 +175,12 @@ test('All Networks aggregates balances across multiple chains', async () => {
       expect(container.querySelector('[data-symbol="BTC"]')).toBeInTheDocument();
     });
 
-    // 1 ETH at $10 plus 2 BTC at $100 = $210, aggregated across chains.
+    // The headline is the account balance, which stays put across refreshes;
+    // the live wallet value is shown separately.
     await waitFor(() => {
-      expect(container.querySelector('#portfolio-balance')).toHaveTextContent('$210.00');
+      expect(container.querySelector('#portfolio-balance')).toHaveTextContent('$0.00');
     });
+    expect(screen.getByText(/live wallet value \$210\.00/i)).toBeInTheDocument();
   } finally {
     readNativeBalance.mockResolvedValue('0');
     fetchMarketPrices.mockImplementation((coins: string[]) =>

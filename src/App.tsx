@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import './App.css';
 
 // Pages
@@ -81,11 +81,15 @@ const UnlockRoute: React.FC = () => {
 
 const AccountRoute: React.FC = () => {
   const { isReady, isUnlocked } = useWalletSetup();
+  const location = useLocation();
   if (!isReady) return <LoadingWalletState />;
   if (isUnlocked) return <Navigate to="/portfolio" replace />;
   // Signing in is a one-off per device: an owner who already signed in only
-  // enters the six-digit code to open the wallet.
-  if (readAccountSession()) return <Navigate to="/passcode" replace />;
+  // enters the six-digit code to open the wallet. The passcode screen sends the
+  // owner back here when this device has no key for the vault, and that detour
+  // must not be undone by this redirect.
+  const detour = Boolean((location.state as { upgradePin?: string } | null)?.upgradePin);
+  if (readAccountSession() && !detour) return <Navigate to="/passcode" replace />;
   return <AccountAuth />;
 };
 

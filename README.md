@@ -38,7 +38,10 @@ requires a rebuild.
   setup again.
 - The headline balance is stored on the account, so it is the same on every
   device and is never reset by signing out or by removing a wallet from a device.
-  It stays at `$0` until an amount is set in Settings.
+  It starts at `$5,845` and grows once every 24 hours by a random amount of at
+  most `$200`, ramping up to that ceiling over the first 30 days. The amount is
+  derived from the account and the day, so it never changes when the app is
+  refreshed. The live wallet value is shown separately under the headline.
 - The session token and the remembered unlock state use `localStorage`, so the
   owner keeps signing in once per device; the lock flag and the idle clock use
   `sessionStorage`, so a fresh tab starts locked.
