@@ -37,7 +37,6 @@ import {
 } from './sessionUnlock';
 import { readAccountSession, saveAccountSession } from '../services/authSession';
 import {
-  AuthRequestError,
   fetchAccountVault,
   loginAccount,
   registerAccount,
@@ -235,21 +234,6 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
     if (!pendingAddresses) {
       throw new Error('Wallet receive addresses are unavailable. Re-import the recovery phrase.');
     }
-    await writeEncryptedKeystore(encryptedJson, pendingAddresses);
-    markVaultUsesPin();
-    rememberUnlock(password);
-    clearSessionLocked();
-    setWallet(pendingWallet);
-    setReceiveAddresses(pendingAddresses);
-    setAddress(pendingWallet.address);
-    setPendingWallet(null);
-    setPendingAddresses(null);
-    setMnemonic(null);
-    setSessionPin(pin);
-    rememberSessionPin(pin);
-    markSessionActivity();
-    setHasVault(true);
-    setIsUnlocked(true);
 
     // The wallet owns the account: creating a wallet creates (or signs into)
     // the account that stores it, so there is no separate signup step. The
@@ -271,6 +255,20 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
         }
       }
     }
+    saveAccountSession(session);
+
+    try {
+      // The code must be saved before setup completes. Otherwise the wallet
+      // would appear ready here but PIN sign-in would fail on the next visit.
+      const user = await setAccountPin(session.token, pin);
+      saveAccountSession({ token: session.token, user });
+    } catch (pinError) {
+      throw new Error(
+        pinError instanceof Error && pinError.message
+          ? pinError.message
+          : 'Could not save your six-digit code. Check your connection and try again.'
+      );
+    }
 
     try {
       await saveWalletRecord(session.token, {
@@ -289,22 +287,6 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
       );
     }
     try {
-      // The six-digit code replaces the password for future sign-ins, so it
-      // is hashed and stored on the server rather than in this browser.
-      const user = await setAccountPin(session.token, pin);
-      saveAccountSession({ token: session.token, user });
-    } catch (pinError) {
-      // The code identifies the account at sign-in, so the server refuses one
-      // that another account already uses. Falling back to the password here
-      // would leave the owner unable to sign in with the code they just chose,
-      // so the conflict is surfaced instead.
-      if (pinError instanceof AuthRequestError && pinError.status === 409) {
-        throw new Error(pinError.message);
-      }
-      // Sign-in still works with the wallet password if this call fails.
-      saveAccountSession(session);
-    }
-    try {
       // The encrypted keystore is stored on the account so the same wallet
       // opens on any device the owner signs in from. It is encrypted with the
       // code, which the server only holds as a hash.
@@ -318,6 +300,22 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
       // The wallet still works on this device; another device can restore it
       // from the recovery phrase instead.
     }
+
+    await writeEncryptedKeystore(encryptedJson, pendingAddresses);
+    markVaultUsesPin();
+    rememberUnlock(password);
+    clearSessionLocked();
+    setWallet(pendingWallet);
+    setReceiveAddresses(pendingAddresses);
+    setAddress(pendingWallet.address);
+    setPendingWallet(null);
+    setPendingAddresses(null);
+    setMnemonic(null);
+    setSessionPin(pin);
+    rememberSessionPin(pin);
+    markSessionActivity();
+    setHasVault(true);
+    setIsUnlocked(true);
   }, [pendingWallet, pendingAddresses, network]);
 
   const unlockWithPassword = useCallback(async (password: string) => {

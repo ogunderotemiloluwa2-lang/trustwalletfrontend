@@ -23,6 +23,7 @@ import { isValidRecipientAddress, readNetworkFee, validateNativeAmount } from '.
 import type { NetworkFeeQuote } from '../wallet/sendSupport';
 import { clearAccountSession, readAccountSession } from '../services/authSession';
 import { isSessionIdle, markSessionActivity, readSessionActivity } from '../wallet/sessionUnlock';
+import { getDemoBalanceCents } from '../wallet/demoBalance';
 
 const portfolioBalanceNetworks = walletNetworkIds.filter((id) => {
   const config = walletNetworks[id];
@@ -66,6 +67,7 @@ const MainAssetsPortfolio: React.FC = () => {
   } = useWalletSetup();
   const [isPrivacyActive, setIsPrivacyActive] = useState(false);
   const [accountSession, setAccountSession] = useState(() => readAccountSession());
+  const [demoBalanceCents, setDemoBalanceCents] = useState<number | null>(null);
   const [activeTab, setActiveTab] = useState<'crypto' | 'nfts'>('crypto');
   const [portfolioNetwork, setPortfolioNetwork] = useState<'all' | WalletNetwork>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -107,6 +109,19 @@ const MainAssetsPortfolio: React.FC = () => {
   const [deletingWallet, setDeletingWallet] = useState(false);
   const [receiveAsset, setReceiveAsset] = useState<ReceiveAsset>('ethereum');
   const hiddenBalance = '••••••••';
+
+  useEffect(() => {
+    if (!accountSession) {
+      setDemoBalanceCents(null);
+      return;
+    }
+    const updateDemoBalance = () => {
+      setDemoBalanceCents(getDemoBalanceCents(accountSession.user.id));
+    };
+    updateDemoBalance();
+    const interval = window.setInterval(updateDemoBalance, 60_000);
+    return () => window.clearInterval(interval);
+  }, [accountSession]);
 
   const formatAssetAmount = (value: string): string => {
     const [whole, fraction = ''] = value.split('.');
@@ -639,7 +654,6 @@ const MainAssetsPortfolio: React.FC = () => {
   const formattedBalance = nativeBalance
     ? `${nativeBalance.split('.')[0]}.${(nativeBalance.split('.')[1] ?? '').slice(0, 6).padEnd(6, '0')}`
     : null;
-  const formattedHeadlineValue = portfolioValueLoading ? 'Loading…' : formatUsd(headlineValue);
   const portfolioValueWarnings = [
     multiChainBalanceError,
     multiChainTokenBalanceError,
@@ -785,10 +799,13 @@ const MainAssetsPortfolio: React.FC = () => {
                   <span 
                     className="font-display font-medium text-[24px] tracking-tight text-tw-on-surface leading-none"
                     id="portfolio-balance"
+                    aria-busy={portfolioValueLoading}
                   >
                     {isPrivacyActive
                       ? hiddenBalance
-                      : formattedHeadlineValue}
+                      : portfolioValueLoading
+                      ? <span aria-label="Loading portfolio value" className="inline-flex h-6 w-6 animate-spin rounded-full border-2 border-tw-on-surface-variant/30 border-t-tw-on-surface-variant" role="status" />
+                      : formatUsd(headlineValue)}
                   </span>
                   <span className="font-display font-normal text-[11px] text-tw-on-surface-variant">
                     USD
@@ -810,6 +827,22 @@ const MainAssetsPortfolio: React.FC = () => {
               <QuickActionButtons onAction={handleAction} />
             </div>
           </section>
+
+          {accountSession && demoBalanceCents !== null && (
+            <section aria-label="Simulated demo balance preview" className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[11px] font-semibold tracking-wide text-amber-200">
+                  DEMO BALANCE · SIMULATED
+                </span>
+                <span className="font-display text-sm font-medium text-amber-100">
+                  {isPrivacyActive ? hiddenBalance : formatUsd(demoBalanceCents / 100)}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-tw-on-surface-variant">
+                Preview only. Not real or spendable funds; excluded from your wallet total.
+              </p>
+            </section>
+          )}
 
           {/* Category Filter Tabs & Filter Icon */}
           <section className="flex flex-col gap-3">

@@ -38,8 +38,9 @@ requires a rebuild.
   setup again.
 - The portfolio total is calculated from on-chain token holdings and live
   market prices. It shows a loading state while balances/prices are fetched and
-  reports when providers or prices are unavailable; it does not invent or grow
-  funds over time.
+  reports when providers or prices are unavailable. A separate, clearly labeled
+  demo preview may show a simulated amount; it is not real, spendable, or
+  included in the wallet total.
 - The session token and the remembered unlock state use `localStorage`, so the
   owner keeps signing in once per device; the lock flag and the idle clock use
   `sessionStorage`, so a fresh tab starts locked.

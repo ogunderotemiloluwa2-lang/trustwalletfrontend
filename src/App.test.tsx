@@ -146,6 +146,10 @@ test('wallet identity is separate from the selected Ethereum network', async () 
 });
 
 test('All Networks aggregates balances across multiple chains', async () => {
+  window.localStorage.setItem('account-session', JSON.stringify({
+    token: 'test-token',
+    user: { id: 'test-account', name: 'Owner', hasPin: true, hasVault: true },
+  }));
   const { readNativeBalance } = jest.requireMock('./wallet/networks');
   const { fetchMarketPrices } = jest.requireMock('./wallet/marketPrices');
   readNativeBalance.mockImplementation((_address: string, chain: string) =>
@@ -178,7 +182,8 @@ test('All Networks aggregates balances across multiple chains', async () => {
     await waitFor(() => {
       expect(container.querySelector('#portfolio-balance')).toHaveTextContent('$210.00');
     });
-    expect(screen.queryByText(/demo balance|simulated balance/i)).not.toBeInTheDocument();
+    expect(screen.getByText('DEMO BALANCE · SIMULATED')).toBeInTheDocument();
+    expect(screen.getByText(/Preview only\. Not real or spendable funds/i)).toBeInTheDocument();
   } finally {
     readNativeBalance.mockResolvedValue('0');
     fetchMarketPrices.mockImplementation((coins: string[]) =>
@@ -186,6 +191,7 @@ test('All Networks aggregates balances across multiple chains', async () => {
         [coins[0]]: { usd: coins[0] === 'binancecoin' ? 600 : 2_000, usd24hChange: 1 },
       })
     );
+    window.localStorage.removeItem('account-session');
   }
 });
 
@@ -282,7 +288,8 @@ test('portfolio defaults to All Networks and supports an independent chain filte
   const { container } = await renderPortfolio();
 
   await waitFor(() => {
-    expect(container.querySelector('#portfolio-balance')).toHaveTextContent('Loading…');
+    expect(container.querySelector('#portfolio-balance')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status', { name: 'Loading portfolio value' })).toBeInTheDocument();
   });
   expect(screen.getByRole('button', { name: 'All Networks' })).toHaveAttribute('aria-pressed', 'true');
   // Bitcoin is always listed even before it holds a balance; other unfunded
