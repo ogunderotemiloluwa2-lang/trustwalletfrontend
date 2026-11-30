@@ -37,6 +37,7 @@ import {
 } from './sessionUnlock';
 import { readAccountSession, saveAccountSession } from '../services/authSession';
 import {
+  AuthRequestError,
   fetchAccountVault,
   loginAccount,
   registerAccount,
@@ -292,7 +293,14 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
       // is hashed and stored on the server rather than in this browser.
       const user = await setAccountPin(session.token, pin);
       saveAccountSession({ token: session.token, user });
-    } catch {
+    } catch (pinError) {
+      // The code identifies the account at sign-in, so the server refuses one
+      // that another account already uses. Falling back to the password here
+      // would leave the owner unable to sign in with the code they just chose,
+      // so the conflict is surfaced instead.
+      if (pinError instanceof AuthRequestError && pinError.status === 409) {
+        throw new Error(pinError.message);
+      }
       // Sign-in still works with the wallet password if this call fails.
       saveAccountSession(session);
     }
