@@ -759,31 +759,11 @@ const MainAssetsPortfolio: React.FC = () => {
             
             <div className="relative z-10 flex flex-col gap-3">
               {/* Top Row: Label & Eye Toggle */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-display font-medium text-[11px] tracking-wide uppercase text-tw-on-surface-variant">
-                    {portfolioNetwork === 'all' ? 'All Networks' : walletNetworks[portfolioNetwork].label}
-                  </span>
-                  <span className="px-1.5 py-0.5 rounded-[0.25rem] text-[9px] font-medium font-display border bg-amber-300/10 text-amber-200 border-amber-300/20">
-                    DEMO
-                  </span>
-                </div>
-                <button 
-                  aria-label="Toggle Balance Visibility" 
-                  className="p-1 rounded-full text-tw-on-surface-variant hover:text-tw-on-surface active:scale-90 transition-all"
-                  id="toggle-privacy"
-                  onClick={togglePrivacy}
-                >
-                  <span className="material-symbols-outlined text-[20px]" id="privacy-icon">
-                    {isPrivacyActive ? 'visibility_off' : 'visibility'}
-                  </span>
-                </button>
-              </div>
-
+what
               {/* Total Balance Display */}
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-baseline gap-2">
-                  <span 
+                  <span
                     className="font-display font-medium text-[24px] tracking-tight text-tw-on-surface leading-none"
                     id="portfolio-balance"
                     aria-busy={demoBalanceCents === null}
@@ -798,18 +778,6 @@ const MainAssetsPortfolio: React.FC = () => {
                     USD
                   </span>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span aria-live="polite" className={`text-[11px] ${multiChainBalanceError || multiChainTokenBalanceError || marketPriceError ? 'text-tw-loss' : 'text-tw-on-surface-variant'}`}>
-                    {accountSession
-                      ? 'Simulated practice balance · Not real or spendable'
-                      : portfolioValueCaption}
-                  </span>
-                </div>
-                {isTestNetwork && formattedBalance && (
-                  <span className="text-[10px] text-tw-on-surface-variant">
-                    {`${walletNetworks[network].label} testnet: ${formattedBalance} ${nativeSymbol} (not included)`}
-                  </span>
-                )}
               </div>
 
               {/* Quick Action Buttons Row */}
