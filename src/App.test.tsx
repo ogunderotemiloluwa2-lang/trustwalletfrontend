@@ -175,12 +175,11 @@ test('All Networks aggregates balances across multiple chains', async () => {
       expect(container.querySelector('[data-symbol="BTC"]')).toBeInTheDocument();
     });
 
-    // The headline is the account balance, which stays put across refreshes;
-    // the live wallet value is shown separately.
+    // The headline is the account balance, which stays put across refreshes.
     await waitFor(() => {
       expect(container.querySelector('#portfolio-balance')).toHaveTextContent('$0.00');
     });
-    expect(screen.getByText(/live wallet value \$210\.00/i)).toBeInTheDocument();
+    expect(screen.queryByText(/live wallet value/i)).not.toBeInTheDocument();
   } finally {
     readNativeBalance.mockResolvedValue('0');
     fetchMarketPrices.mockImplementation((coins: string[]) =>
