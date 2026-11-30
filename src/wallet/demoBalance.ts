@@ -1,11 +1,11 @@
-const STARTING_CENTS = 589_300;
+const STARTING_CENTS = 59_893;
 const MAX_CENTS = 600_000;
 const STEP_MIN_CENTS = 100;
 const STEP_RANGE_CENTS = 500;
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const DAILY_INCREASE_CENTS = 20_000;
-const MAX_STEPS = 300;
+const MAX_STEPS = 10_000;
 
 const hash = (value: string): number => {
   let result = 2_166_136_261;
@@ -20,7 +20,7 @@ export const getDemoBalanceCents = (
   now = Date.now(),
   storage: Pick<Storage, 'getItem' | 'setItem'> = window.localStorage
 ): number => {
-  const key = `demo-balance-start:${encodeURIComponent(accountId)}`;
+  const key = `demo-balance-v2-start:${encodeURIComponent(accountId)}`;
   const savedStart = Number(storage.getItem(key));
   const startedAt = Number.isFinite(savedStart) && savedStart > 0
     ? savedStart

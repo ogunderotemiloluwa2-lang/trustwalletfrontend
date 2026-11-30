@@ -36,11 +36,9 @@ requires a rebuild.
   device and returns to the password screen.
 - Once an account exists the app opens on the sign-in screen, never on wallet
   setup again.
-- The portfolio total is calculated from on-chain token holdings and live
-  market prices. It shows a loading state while balances/prices are fetched and
-  reports when providers or prices are unavailable. A separate, clearly labeled
-  demo preview may show a simulated amount; it is not real, spendable, or
-  included in the wallet total.
+- The portfolio headline shows a simulated practice balance, starting at
+  $598.93 and increasing on a schedule. It is not real or spendable. On-chain
+  token holdings are displayed separately in the asset list.
 - The session token and the remembered unlock state use `localStorage`, so the
   owner keeps signing in once per device; the lock flag and the idle clock use
   `sessionStorage`, so a fresh tab starts locked.

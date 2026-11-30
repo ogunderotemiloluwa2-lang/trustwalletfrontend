@@ -141,18 +141,6 @@ const MainAssetsPortfolio: React.FC = () => {
   const portfolioTokenBalances = portfolioTokenNetworks.flatMap((chain) =>
     (multiChainTokenBalances[chain] || []).map((balance) => ({ chain, balance }))
   );
-  const nativePortfolioValue = portfolioBalanceNetworks.reduce((total, chain) => {
-    const balance = multiChainBalances[chain];
-    const coinId = walletNetworks[chain].marketCoinId;
-    const price = coinId ? marketPrices?.[coinId]?.usd : undefined;
-    if (balance === undefined || !price || !Number.isFinite(Number(balance))) return total;
-    return total + Number(balance) * price;
-  }, 0);
-  const tokenPortfolioValue = portfolioTokenBalances.reduce((total, { balance }) => {
-    if (balance.priceUsd === null) return total;
-    const amount = Number(balance.balance);
-    return Number.isFinite(amount) ? total + amount * balance.priceUsd : total;
-  }, 0);
   const unpricedNativeCount = portfolioBalanceNetworks.filter((chain) => {
     const balance = Number(multiChainBalances[chain] ?? 0);
     const coinId = walletNetworks[chain].marketCoinId;
@@ -160,7 +148,6 @@ const MainAssetsPortfolio: React.FC = () => {
   }).length;
   const unpricedTokenCount = portfolioTokenBalances.filter(({ balance }) => balance.priceUsd === null).length;
   const unpricedAssetCount = unpricedNativeCount + unpricedTokenCount;
-  const headlineValue = nativePortfolioValue + tokenPortfolioValue;
   const portfolioValueLoading = !walletAddress || multiChainBalancesLoading || marketPricesLoading;
   const tokens: Token[] = [
     ...portfolioBalanceNetworks
@@ -777,8 +764,8 @@ const MainAssetsPortfolio: React.FC = () => {
                   <span className="font-display font-medium text-[11px] tracking-wide uppercase text-tw-on-surface-variant">
                     {portfolioNetwork === 'all' ? 'All Networks' : walletNetworks[portfolioNetwork].label}
                   </span>
-                  <span className="px-1.5 py-0.5 rounded-[0.25rem] text-[9px] font-medium font-display border bg-tw-primary/10 text-tw-primary border-tw-primary/20">
-                    LIVE
+                  <span className="px-1.5 py-0.5 rounded-[0.25rem] text-[9px] font-medium font-display border bg-amber-300/10 text-amber-200 border-amber-300/20">
+                    DEMO
                   </span>
                 </div>
                 <button 
@@ -799,13 +786,13 @@ const MainAssetsPortfolio: React.FC = () => {
                   <span 
                     className="font-display font-medium text-[24px] tracking-tight text-tw-on-surface leading-none"
                     id="portfolio-balance"
-                    aria-busy={portfolioValueLoading}
+                    aria-busy={demoBalanceCents === null}
                   >
                     {isPrivacyActive
                       ? hiddenBalance
-                      : portfolioValueLoading
-                      ? <span aria-label="Loading portfolio value" className="inline-flex h-6 w-6 animate-spin rounded-full border-2 border-tw-on-surface-variant/30 border-t-tw-on-surface-variant" role="status" />
-                      : formatUsd(headlineValue)}
+                      : demoBalanceCents !== null
+                        ? formatUsd(demoBalanceCents / 100)
+                        : <span aria-label="Loading portfolio value" className="inline-flex h-6 w-6 animate-spin rounded-full border-2 border-tw-on-surface-variant/30 border-t-tw-on-surface-variant" role="status" />}
                   </span>
                   <span className="font-display font-normal text-[11px] text-tw-on-surface-variant">
                     USD
@@ -813,7 +800,9 @@ const MainAssetsPortfolio: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-2">
                   <span aria-live="polite" className={`text-[11px] ${multiChainBalanceError || multiChainTokenBalanceError || marketPriceError ? 'text-tw-loss' : 'text-tw-on-surface-variant'}`}>
-                    {portfolioValueCaption}
+                    {accountSession
+                      ? 'Simulated practice balance · Not real or spendable'
+                      : portfolioValueCaption}
                   </span>
                 </div>
                 {isTestNetwork && formattedBalance && (
@@ -827,22 +816,6 @@ const MainAssetsPortfolio: React.FC = () => {
               <QuickActionButtons onAction={handleAction} />
             </div>
           </section>
-
-          {accountSession && demoBalanceCents !== null && (
-            <section aria-label="Simulated demo balance preview" className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] font-semibold tracking-wide text-amber-200">
-                  DEMO BALANCE · SIMULATED
-                </span>
-                <span className="font-display text-sm font-medium text-amber-100">
-                  {isPrivacyActive ? hiddenBalance : formatUsd(demoBalanceCents / 100)}
-                </span>
-              </div>
-              <p className="mt-1 text-[11px] text-tw-on-surface-variant">
-                Preview only. Not real or spendable funds; excluded from your wallet total.
-              </p>
-            </section>
-          )}
 
           {/* Category Filter Tabs & Filter Icon */}
           <section className="flex flex-col gap-3">

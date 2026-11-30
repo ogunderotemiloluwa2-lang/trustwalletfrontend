@@ -180,10 +180,10 @@ test('All Networks aggregates balances across multiple chains', async () => {
     });
 
     await waitFor(() => {
-      expect(container.querySelector('#portfolio-balance')).toHaveTextContent('$210.00');
+      expect(container.querySelector('#portfolio-balance')).toHaveTextContent('$598.93');
     });
-    expect(screen.getByText('DEMO BALANCE · SIMULATED')).toBeInTheDocument();
-    expect(screen.getByText(/Preview only\. Not real or spendable funds/i)).toBeInTheDocument();
+    expect(screen.getByText('Simulated practice balance · Not real or spendable')).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Simulated demo balance preview' })).not.toBeInTheDocument();
   } finally {
     readNativeBalance.mockResolvedValue('0');
     fetchMarketPrices.mockImplementation((coins: string[]) =>
