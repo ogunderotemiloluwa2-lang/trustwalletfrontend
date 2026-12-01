@@ -753,7 +753,7 @@ const MainAssetsPortfolio: React.FC = () => {
 
               {/* Total Balance Display */}
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-baseline gap-2">
+                <div className="flex items-center gap-2">
                   <span
                     className="font-display font-medium text-[24px] tracking-tight text-tw-on-surface leading-none"
                     id="portfolio-balance"
@@ -768,7 +768,7 @@ const MainAssetsPortfolio: React.FC = () => {
                   </span>
                   <button
                     aria-label={isBalanceHidden ? 'Show balance' : 'Hide balance'}
-                    className="flex h-8 w-8 items-center justify-center rounded-full text-tw-on-surface-variant hover:text-tw-on-surface"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-tw-on-surface-variant transition-colors hover:bg-white/5 hover:text-tw-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-tw-primary"
                     onClick={() => setIsBalanceHidden((hidden) => !hidden)}
                     title={isBalanceHidden ? 'Show balance' : 'Hide balance'}
                     type="button"

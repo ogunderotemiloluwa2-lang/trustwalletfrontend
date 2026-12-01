@@ -118,13 +118,17 @@ test('NFT tab displays its empty state', async () => {
 });
 
 test('balance visibility and token search work', async () => {
+  window.localStorage.setItem('account-session', JSON.stringify({
+    token: 'test-token',
+    user: { id: 'balance-visibility-test', name: 'Owner', hasPin: true, hasVault: true },
+  }));
   const { container } = await renderPortfolio();
 
   const balance = container.querySelector('#portfolio-balance');
   if (!balance) throw new Error('Portfolio balance element was not rendered.');
-  fireEvent.click(screen.getByRole('button', { name: 'Toggle Balance Visibility' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Hide balance' }));
   expect(balance).toHaveTextContent('••••••••');
-  fireEvent.click(screen.getByRole('button', { name: 'Toggle Balance Visibility' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Show balance' }));
   expect(balance).not.toHaveTextContent('••••••••');
 
   fireEvent.change(screen.getByRole('textbox', { name: 'Search tokens or address' }), {
@@ -132,6 +136,7 @@ test('balance visibility and token search work', async () => {
   });
   expect(screen.getAllByText('ETH').length).toBeGreaterThan(0);
   expect(container.querySelector('[data-symbol="BTC"]')).not.toBeInTheDocument();
+  window.localStorage.removeItem('account-session');
 });
 
 test('wallet identity is separate from the selected Ethereum network', async () => {
