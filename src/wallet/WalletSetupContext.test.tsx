@@ -9,7 +9,7 @@ jest.mock('../services/authApi', () => ({
   fetchAccountVault: jest.fn(),
   loginAccount: jest.fn(),
   registerAccount: jest.fn().mockResolvedValue({
-    token: 'test-token',
+    token: 'fresh-setup-token',
     user: { id: 'test-account', name: 'Owner', hasPin: false, hasVault: false },
   }),
   saveAccountVault: jest.fn(),
@@ -20,7 +20,7 @@ jest.mock('../services/walletApi', () => ({
   saveWalletRecord: jest.fn(),
 }));
 
-const { setAccountPin } = jest.requireMock('../services/authApi');
+const { registerAccount, setAccountPin } = jest.requireMock('../services/authApi');
 
 const SetupHarness: React.FC = () => {
   const { importWallet, completeSetup, hasPendingWallet, isUnlocked } = useWalletSetup();
@@ -45,9 +45,13 @@ const SetupHarness: React.FC = () => {
   );
 };
 
-test('keeps setup pending and reports an error when the PIN was not saved', async () => {
+test('uses a fresh account session instead of a stale saved token during setup', async () => {
+  registerAccount.mockResolvedValue({
+    token: 'fresh-setup-token',
+    user: { id: 'test-account', name: 'Owner', hasPin: false, hasVault: false },
+  });
   window.localStorage.setItem('account-session', JSON.stringify({
-    token: 'test-token',
+    token: 'expired-or-other-account-token',
     user: { id: 'test-account', name: 'Owner', hasPin: false, hasVault: false },
   }));
   setAccountPin.mockRejectedValue(new Error('PIN service unavailable.'));
@@ -66,6 +70,11 @@ test('keeps setup pending and reports an error when the PIN was not saved', asyn
     () => expect(screen.getByRole('alert')).toHaveTextContent('PIN service unavailable.'),
     { timeout: 15_000 }
   );
+  expect(registerAccount).toHaveBeenCalledWith({
+    password: 'wallet-password',
+    name: 'Owner',
+  });
+  expect(setAccountPin).toHaveBeenCalledWith('fresh-setup-token', '123456');
   expect(screen.getByText('Wallet setup pending')).toBeInTheDocument();
   expect(screen.getByText('Wallet locked')).toBeInTheDocument();
   window.localStorage.removeItem('account-session');

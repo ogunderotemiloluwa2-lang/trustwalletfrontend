@@ -36,6 +36,7 @@ import {
   vaultUsesPin,
 } from './sessionUnlock';
 import { readAccountSession, saveAccountSession } from '../services/authSession';
+import type { AuthSession } from '../services/authApi';
 import {
   fetchAccountVault,
   loginAccount,
@@ -239,22 +240,22 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
     // the account that stores it, so there is no separate signup step. The
     // account must exist on the server, otherwise the wallet could not be
     // restored on another device.
-    let session = readAccountSession();
-    if (!session) {
+    let session: AuthSession;
+    try {
+      session = await registerAccount({ password, name: ownerName });
+    } catch (registerError) {
       try {
-        session = await registerAccount({ password, name: ownerName });
-      } catch (registerError) {
-        try {
-          session = await loginAccount({ password });
-        } catch {
-          throw new Error(
-            registerError instanceof Error && registerError.message
-              ? registerError.message
-              : 'Could not reach the wallet service. Check your connection and try again.'
-          );
-        }
+        session = await loginAccount({ password });
+      } catch {
+        throw new Error(
+          registerError instanceof Error && registerError.message
+            ? registerError.message
+            : 'Could not reach the wallet service. Check your connection and try again.'
+        );
       }
     }
+    // Never use a cached browser token during setup: it may belong to another
+    // account or be older than the server's one-hour token lifetime.
     saveAccountSession(session);
 
     try {
