@@ -67,6 +67,7 @@ const MainAssetsPortfolio: React.FC = () => {
   } = useWalletSetup();
   const [accountSession, setAccountSession] = useState(() => readAccountSession());
   const [demoBalanceCents, setDemoBalanceCents] = useState<number | null>(null);
+  const [isBalanceHidden, setIsBalanceHidden] = useState(false);
   const [activeTab, setActiveTab] = useState<'crypto' | 'nfts'>('crypto');
   const [portfolioNetwork, setPortfolioNetwork] = useState<'all' | WalletNetwork>('all');
   const [searchQuery, setSearchQuery] = useState('');
@@ -758,13 +759,24 @@ const MainAssetsPortfolio: React.FC = () => {
                     id="portfolio-balance"
                     aria-busy={demoBalanceCents === null}
                   >
-                    {demoBalanceCents !== null
-                      ? formatUsd(demoBalanceCents / 100)
-                      : <span aria-label="Loading portfolio value" className="inline-flex h-6 w-6 animate-spin rounded-full border-2 border-tw-on-surface-variant/30 border-t-tw-on-surface-variant" role="status" />}
+                    {demoBalanceCents === null
+                      ? <span aria-label="Loading portfolio value" className="inline-flex h-6 w-6 animate-spin rounded-full border-2 border-tw-on-surface-variant/30 border-t-tw-on-surface-variant" role="status" />
+                      : isBalanceHidden ? '••••••••' : formatUsd(demoBalanceCents / 100)}
                   </span>
                   <span className="font-display font-normal text-[11px] text-tw-on-surface-variant">
                     USD
                   </span>
+                  <button
+                    aria-label={isBalanceHidden ? 'Show balance' : 'Hide balance'}
+                    className="flex h-8 w-8 items-center justify-center rounded-full text-tw-on-surface-variant hover:text-tw-on-surface"
+                    onClick={() => setIsBalanceHidden((hidden) => !hidden)}
+                    title={isBalanceHidden ? 'Show balance' : 'Hide balance'}
+                    type="button"
+                  >
+                    <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+                      {isBalanceHidden ? 'visibility' : 'visibility_off'}
+                    </span>
+                  </button>
                 </div>
               </div>
 
