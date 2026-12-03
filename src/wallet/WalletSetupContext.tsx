@@ -480,23 +480,37 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
       rememberUnlock(password);
       setHasVault(true);
       if (pin) {
-        try {
-          const remote = await fetchAccountVault(session.token);
-          if (remote.vault) {
-            const unlockedWallet = await unlockEncryptedWallet(remote.vault, password);
-            const reEncrypted = await unlockedWallet.encrypt(pin);
-            const addresses = toWalletAddresses(remote.addresses);
-            if (addresses) {
-              await writeEncryptedKeystore(reEncrypted, addresses);
-            }
-            markVaultUsesPin();
-            const user = await saveAccountVault(session.token, reEncrypted, remote.addresses);
-            saveAccountSession({ token: session.token, user });
-          }
-        } catch {
-          // The vault stays as it is; the passcode screen still opens it with
-          // the remembered password.
+        const remote = await fetchAccountVault(session.token);
+        if (!remote.vault) {
+          throw new Error('No encrypted wallet backup was found. Restore this wallet with its recovery phrase.');
         }
+
+        let unlockedWallet: WalletSigner;
+        try {
+          unlockedWallet = await unlockEncryptedWallet(remote.vault, pin);
+        } catch {
+          try {
+            unlockedWallet = await unlockEncryptedWallet(remote.vault, password);
+          } catch {
+            throw new Error('The saved wallet could not be opened with that code or password. Restore it with the recovery phrase.');
+          }
+          const reEncrypted = await unlockedWallet.encrypt(pin);
+          const addresses = toWalletAddresses(remote.addresses);
+          if (!addresses) {
+            throw new Error('Wallet addresses are missing from the account backup. Restore with the recovery phrase.');
+          }
+          await writeEncryptedKeystore(reEncrypted, addresses);
+          markVaultUsesPin();
+          const user = await saveAccountVault(session.token, reEncrypted, remote.addresses);
+          saveAccountSession({ token: session.token, user });
+        }
+
+        const addresses = toWalletAddresses(remote.addresses);
+        if (!addresses) {
+          throw new Error('Wallet addresses are missing from the account backup. Restore with the recovery phrase.');
+        }
+        await writeEncryptedKeystore(remote.vault, addresses);
+        markVaultUsesPin();
       }
       return true;
     }

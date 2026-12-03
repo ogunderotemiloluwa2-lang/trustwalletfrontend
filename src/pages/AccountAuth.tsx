@@ -18,7 +18,7 @@ import { useWalletSetup } from '../wallet/WalletSetupContext';
 const AccountAuth: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { hasVault, prepareCodeUnlock } = useWalletSetup();
+  const { hasVault, prepareCodeUnlock, unlockWithVerifiedPin } = useWalletSetup();
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -36,6 +36,13 @@ const AccountAuth: React.FC = () => {
     try {
       const session = await loginAccount({ password });
       saveAccountSession(session);
+      if (upgradePin) {
+        const verifiedSession = await loginAccount({
+          pin: upgradePin,
+          accountId: session.user.id,
+        });
+        saveAccountSession(verifiedSession);
+      }
       // The vault is encrypted with this password, so it is remembered here to
       // let the six-digit code open the wallet on the next screen. The vault
       // itself stays locked until that code is entered. When the passcode
@@ -50,6 +57,14 @@ const AccountAuth: React.FC = () => {
       // Signing in never opens the vault on its own: the six-digit code does
       // that on the passcode screen.
       if (vaultReady) {
+        if (upgradePin) {
+          const opened = await unlockWithVerifiedPin(upgradePin);
+          if (!opened) {
+            throw new Error('The wallet could not be opened. Restore it with your recovery phrase.');
+          }
+          navigate('/portfolio', { replace: true });
+          return;
+        }
         navigate('/passcode', { replace: true });
       } else {
         navigate('/onboarding', { replace: true });
