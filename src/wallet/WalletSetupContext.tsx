@@ -349,10 +349,6 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
   }, []);
 
   const unlockWithVerifiedPin = useCallback(async (pin: string) => {
-    // The server has already checked this code against the account in MongoDB,
-    // so it is the code for this wallet: remember it and drop any stale copy.
-    setSessionPin(pin);
-    rememberSessionPin(pin);
     // The remembered password re-opens the vault when the signer is not in
     // memory yet, for example in a new tab or after a browser restart.
     if (!wallet) {
@@ -384,12 +380,13 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
       // alone opens them on any device. Vaults created before that change are
       // still encrypted with the password, so both keys are tried.
       const rememberedPassword = readRememberedUnlock();
+      const previousPin = readSessionPin();
       const candidates = vaultUsesPin()
-        ? [pin, rememberedPassword]
-        : [rememberedPassword, pin];
+        ? [pin, previousPin, rememberedPassword]
+        : [rememberedPassword, pin, previousPin];
       let restoredWallet: WalletSigner | null = null;
       let openedWithPin = false;
-      for (const candidate of candidates) {
+      for (const candidate of Array.from(new Set(candidates))) {
         if (!candidate) continue;
         try {
           restoredWallet = await unlockEncryptedWallet(encryptedJson, candidate);
@@ -434,6 +431,12 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
       setReceiveAddresses(addresses ?? null);
       setHasVault(true);
     }
+    // Keep the new account code only after the encrypted wallet has actually
+    // opened. A valid account code can differ from the key on an older vault;
+    // replacing the prior code before trying it would make that vault harder
+    // to recover during the next sign-in or code reset.
+    setSessionPin(pin);
+    rememberSessionPin(pin);
     // Opening the wallet on this device also publishes the vault to the
     // account, so the same code opens it on a device that has never seen it.
     // Without this, an account created before the vault was stored on the
