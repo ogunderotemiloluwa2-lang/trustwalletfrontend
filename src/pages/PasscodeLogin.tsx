@@ -100,10 +100,15 @@ const PasscodeLogin: React.FC = () => {
       // token is what authorises replacing the code on the account.
       const session = await loginAccount({ password });
       saveAccountSession(session);
-      await setAccountPin(session.token, newPin);
       // The vault is re-encrypted with the new code, so the code alone opens
       // the wallet on any device from now on.
       const vaultReady = await prepareCodeUnlock(password, newPin);
+      if (!vaultReady && session.user.hasVault) {
+        throw new Error(
+          'This device could not open the saved wallet with your password or previous code. Restore it with the recovery phrase before resetting the code.'
+        );
+      }
+      await setAccountPin(session.token, newPin);
       updateSessionPin(newPin);
       setPassword('');
       setNewPin('');
@@ -112,7 +117,7 @@ const PasscodeLogin: React.FC = () => {
       setNotice(
         vaultReady
           ? 'Your six-digit code has been updated. Enter it to open your wallet.'
-          : 'Your six-digit code has been updated, but this device cannot open the wallet with it. Restore the wallet with your recovery phrase.'
+          : 'Your six-digit code has been updated. Restore your wallet with the recovery phrase to use it.'
       );
     } catch (resetError) {
       setError(

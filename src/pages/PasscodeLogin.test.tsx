@@ -77,6 +77,27 @@ test('resets the code on the account after confirming the wallet password', asyn
   expect(await screen.findByText(/has been updated/i)).toBeInTheDocument();
 });
 
+test('does not replace the account code when the saved wallet cannot be prepared', async () => {
+  loginAccount.mockResolvedValue({
+    token: 'token-1',
+    user: { id: '1', name: 'Owner', hasPin: true, hasVault: true, balance: 0 },
+  });
+  mockPrepareCodeUnlock.mockResolvedValue(false);
+
+  render(<PasscodeLogin />);
+  fireEvent.click(screen.getByRole('button', { name: /forgot your code/i }));
+  fireEvent.change(screen.getByLabelText('Wallet password'), { target: { value: 'correct horse' } });
+  typeCode('New six-digit code', '654321');
+  typeCode('Confirm new six-digit code', '654321');
+  fireEvent.click(screen.getByRole('button', { name: 'Save new code' }));
+
+  expect(
+    await screen.findByText(/could not open the saved wallet/i)
+  ).toBeInTheDocument();
+  expect(setAccountPin).not.toHaveBeenCalled();
+  expect(mockUpdateSessionPin).not.toHaveBeenCalled();
+});
+
 test('verifies a code against the signed-in account before opening its wallet', async () => {
   loginAccount.mockResolvedValue({
     token: 'refreshed-token',

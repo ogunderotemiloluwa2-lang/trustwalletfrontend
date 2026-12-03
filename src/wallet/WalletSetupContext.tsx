@@ -521,7 +521,13 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
       // open the wallet without this remembered key.
       unlockedWallet = await unlockEncryptedWallet(encryptedJson, password);
     } catch {
-      return false;
+      const previousPin = readSessionPin();
+      if (!previousPin || previousPin === pin) return false;
+      try {
+        unlockedWallet = await unlockEncryptedWallet(encryptedJson, previousPin);
+      } catch {
+        return false;
+      }
     }
     rememberUnlock(password);
     // Vaults created before the code became the keystore key are still locked
@@ -540,17 +546,12 @@ export const WalletSetupProvider: React.FC<React.PropsWithChildren> = ({ childre
         }
       }
       if (!alreadyOpensWithPin) {
-        try {
-          const addresses = await readWalletAddresses();
-          if (addresses) {
-            const reEncrypted = await unlockedWallet.encrypt(pin);
-            await writeEncryptedKeystore(reEncrypted, addresses);
-            markVaultUsesPin();
-            currentVault = reEncrypted;
-          }
-        } catch {
-          // The password still opens the vault, so a failed upgrade is harmless.
-        }
+        const addresses = await readWalletAddresses();
+        if (!addresses) return false;
+        const reEncrypted = await unlockedWallet.encrypt(pin);
+        await writeEncryptedKeystore(reEncrypted, addresses);
+        markVaultUsesPin();
+        currentVault = reEncrypted;
       }
     }
     // Publishing the vault to the account is what lets the same code open this
