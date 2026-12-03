@@ -753,22 +753,24 @@ const MainAssetsPortfolio: React.FC = () => {
 
               {/* Total Balance Display */}
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="font-display font-medium text-[24px] tracking-tight text-tw-on-surface leading-none"
-                    id="portfolio-balance"
-                    aria-busy={demoBalanceCents === null}
-                  >
-                    {demoBalanceCents === null
-                      ? <span aria-label="Loading portfolio value" className="inline-flex h-6 w-6 animate-spin rounded-full border-2 border-tw-on-surface-variant/30 border-t-tw-on-surface-variant" role="status" />
-                      : isBalanceHidden ? '••••••••' : formatUsd(demoBalanceCents / 100)}
-                  </span>
-                  <span className="font-display font-normal text-[11px] text-tw-on-surface-variant">
-                    USD
-                  </span>
+                <div className="flex w-full items-center justify-between">
+                  <div className="flex min-w-0 items-baseline gap-2">
+                    <span
+                      className="font-display font-medium text-[24px] tracking-tight text-tw-on-surface leading-none"
+                      id="portfolio-balance"
+                      aria-busy={demoBalanceCents === null}
+                    >
+                      {demoBalanceCents === null
+                        ? <span aria-label="Loading portfolio value" className="inline-flex h-6 w-6 animate-spin rounded-full border-2 border-tw-on-surface-variant/30 border-t-tw-on-surface-variant" role="status" />
+                        : isBalanceHidden ? '••••••••' : formatUsd(demoBalanceCents / 100)}
+                    </span>
+                    <span className="font-display font-normal text-[11px] text-tw-on-surface-variant">
+                      USD
+                    </span>
+                  </div>
                   <button
                     aria-label={isBalanceHidden ? 'Show balance' : 'Hide balance'}
-                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-tw-on-surface-variant transition-colors hover:bg-white/5 hover:text-tw-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-tw-primary"
+                    className="ml-3 flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-tw-on-surface-variant transition-colors hover:bg-white/5 hover:text-tw-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-tw-primary"
                     onClick={() => setIsBalanceHidden((hidden) => !hidden)}
                     title={isBalanceHidden ? 'Show balance' : 'Hide balance'}
                     type="button"

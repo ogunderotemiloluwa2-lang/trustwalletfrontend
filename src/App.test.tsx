@@ -185,7 +185,7 @@ test('All Networks aggregates balances across multiple chains', async () => {
     });
 
     await waitFor(() => {
-      expect(container.querySelector('#portfolio-balance')).toHaveTextContent('$5,698.93');
+      expect(container.querySelector('#portfolio-balance')).toHaveTextContent('$5,898.93');
     });
   } finally {
     readNativeBalance.mockResolvedValue('0');

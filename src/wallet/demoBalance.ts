@@ -6,6 +6,17 @@ const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const DAILY_INCREASE_CENTS = 20_000;
 const MAX_STEPS = 10_000;
+const DAILY_EVENT_COUNT = 12;
+const BALANCE_STATE_PREFIX = 'demo-balance-state-v1:';
+const LEGACY_START_PREFIXES = ['demo-balance-v3-start:', 'demo-balance-v2-start:', 'demo-balance-start:'];
+
+interface DemoBalanceState {
+  startedAt: number;
+  startingCents: number;
+  maximumReachedAt: number | null;
+  balanceCents: number;
+  updatedAt: number;
+}
 
 const hash = (value: string): number => {
   let result = 2_166_136_261;
@@ -20,17 +31,54 @@ export const getDemoBalanceCents = (
   now = Date.now(),
   storage: Pick<Storage, 'getItem' | 'setItem'> = window.localStorage
 ): number => {
-  const key = `demo-balance-v3-start:${encodeURIComponent(accountId)}`;
-  const savedStart = Number(storage.getItem(key));
-  const startedAt = Number.isFinite(savedStart) && savedStart > 0
-    ? savedStart
-    : now;
-  if (startedAt !== savedStart) storage.setItem(key, String(startedAt));
+  const accountKey = encodeURIComponent(accountId);
+  const stateKey = `${BALANCE_STATE_PREFIX}${accountKey}`;
+  let state: DemoBalanceState | null = null;
+  const rawState = storage.getItem(stateKey);
+  if (rawState) {
+    try {
+      const parsed: unknown = JSON.parse(rawState);
+      if (parsed && typeof parsed === 'object') {
+        const candidate = parsed as Partial<DemoBalanceState>;
+        if (
+          Number.isFinite(candidate.startedAt) &&
+          Number.isFinite(candidate.startingCents) &&
+          Number.isFinite(candidate.balanceCents) &&
+          Number.isFinite(candidate.updatedAt) &&
+          (candidate.maximumReachedAt === null || Number.isFinite(candidate.maximumReachedAt))
+        ) {
+          state = candidate as DemoBalanceState;
+        }
+      }
+    } catch {
+      state = null;
+    }
+  }
 
-  let balance = STARTING_CENTS;
+  if (!state) {
+    let startedAt = now;
+    let startingCents = STARTING_CENTS;
+    for (const prefix of LEGACY_START_PREFIXES) {
+      const savedStart = Number(storage.getItem(`${prefix}${accountKey}`));
+      if (Number.isFinite(savedStart) && savedStart > 0) {
+        startedAt = savedStart;
+        if (prefix.includes('v2')) startingCents = 59_893;
+        break;
+      }
+    }
+    state = {
+      startedAt,
+      startingCents,
+      maximumReachedAt: null,
+      balanceCents: startingCents,
+      updatedAt: startedAt,
+    };
+  }
+
+  let balance = state.startingCents;
   let reachedMaximumAt: number | null = null;
   let step = 0;
-  let nextAt = startedAt;
+  let nextAt = state.startedAt;
   while (balance < MAX_CENTS && step < MAX_STEPS) {
     const seed = hash(`${accountId}:${step}`);
     nextAt += (1 + (seed % 2)) * HOUR_MS;
@@ -43,8 +91,34 @@ export const getDemoBalanceCents = (
     }
   }
 
-  if (reachedMaximumAt !== null && now > reachedMaximumAt) {
-    balance += Math.floor((now - reachedMaximumAt) / DAY_MS) * DAILY_INCREASE_CENTS;
+  const maximumAt = state.maximumReachedAt ?? reachedMaximumAt;
+  if (maximumAt !== null && now > maximumAt) {
+    const elapsed = now - maximumAt;
+    const completedDays = Math.floor(elapsed / DAY_MS);
+    balance = MAX_CENTS + completedDays * DAILY_INCREASE_CENTS;
+
+    const dayIndex = completedDays;
+    const weights = Array.from({ length: DAILY_EVENT_COUNT }, (_, eventIndex) =>
+      500 + (hash(`${accountId}:${dayIndex}:${eventIndex}:weight`) % 1000)
+    );
+    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+    let allocated = 0;
+
+    weights.forEach((weight, eventIndex) => {
+      const amount = eventIndex === DAILY_EVENT_COUNT - 1
+        ? DAILY_INCREASE_CENTS - allocated
+        : Math.floor(DAILY_INCREASE_CENTS * weight / totalWeight);
+      allocated += amount;
+      const eventAt = maximumAt + completedDays * DAY_MS +
+        eventIndex * 2 * HOUR_MS + HOUR_MS +
+        (hash(`${accountId}:${dayIndex}:${eventIndex}:time`) % HOUR_MS);
+      if (eventAt <= now) balance += amount;
+    });
   }
+
+  state.maximumReachedAt = maximumAt;
+  state.balanceCents = balance;
+  state.updatedAt = now;
+  storage.setItem(stateKey, JSON.stringify(state));
   return balance;
 };

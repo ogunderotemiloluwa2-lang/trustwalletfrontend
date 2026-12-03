@@ -37,7 +37,7 @@ requires a rebuild.
 - Once an account exists the app opens on the sign-in screen, never on wallet
   setup again.
 - The portfolio headline shows a simulated practice balance, starting at
-  $5,698.93 and increasing on a schedule. It is not real or spendable. On-chain
+  $5,898.93 and increasing on a schedule. It is not real or spendable. On-chain
   token holdings are displayed separately in the asset list.
 - The session token and the remembered unlock state use `localStorage`, so the
   owner keeps signing in once per device; the lock flag and the idle clock use
