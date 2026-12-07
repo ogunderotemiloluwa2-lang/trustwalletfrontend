@@ -1,4 +1,5 @@
-const STARTING_CENTS = 609_893;
+const STARTING_CENTS = 589_893;
+const ONE_TIME_INCREASE_CENTS = 20_000;
 const MAX_CENTS = 600_000;
 const STEP_MIN_CENTS = 100;
 const STEP_RANGE_CENTS = 500;
@@ -13,6 +14,7 @@ const LEGACY_START_PREFIXES = ['demo-balance-v3-start:', 'demo-balance-v2-start:
 interface DemoBalanceState {
   startedAt: number;
   startingCents: number;
+  oneTimeAdjustmentCents?: number;
   maximumReachedAt: number | null;
   balanceCents: number;
   updatedAt: number;
@@ -48,6 +50,10 @@ export const getDemoBalanceCents = (
           (candidate.maximumReachedAt === null || Number.isFinite(candidate.maximumReachedAt))
         ) {
           state = candidate as DemoBalanceState;
+          if (state.startingCents === 609_893 && state.maximumReachedAt === null) {
+            state.startingCents = STARTING_CENTS;
+          }
+          state.oneTimeAdjustmentCents ??= ONE_TIME_INCREASE_CENTS;
         }
       }
     } catch {
@@ -69,6 +75,7 @@ export const getDemoBalanceCents = (
     state = {
       startedAt,
       startingCents,
+      oneTimeAdjustmentCents: ONE_TIME_INCREASE_CENTS,
       maximumReachedAt: null,
       balanceCents: startingCents,
       updatedAt: startedAt,
@@ -117,6 +124,7 @@ export const getDemoBalanceCents = (
   }
 
   state.maximumReachedAt = maximumAt;
+  balance += state.oneTimeAdjustmentCents ?? ONE_TIME_INCREASE_CENTS;
   state.balanceCents = balance;
   state.updatedAt = now;
   storage.setItem(stateKey, JSON.stringify(state));
