@@ -1,5 +1,6 @@
 const STARTING_CENTS = 589_893;
 const ONE_TIME_INCREASE_CENTS = 20_000;
+const SECOND_ONE_TIME_INCREASE_CENTS = 30_000;
 const MAX_CENTS = 600_000;
 const STEP_MIN_CENTS = 100;
 const STEP_RANGE_CENTS = 500;
@@ -15,6 +16,7 @@ interface DemoBalanceState {
   startedAt: number;
   startingCents: number;
   oneTimeAdjustmentCents?: number;
+  secondOneTimeAdjustmentCents?: number;
   maximumReachedAt: number | null;
   balanceCents: number;
   updatedAt: number;
@@ -54,6 +56,7 @@ export const getDemoBalanceCents = (
             state.startingCents = STARTING_CENTS;
           }
           state.oneTimeAdjustmentCents ??= ONE_TIME_INCREASE_CENTS;
+          state.secondOneTimeAdjustmentCents ??= SECOND_ONE_TIME_INCREASE_CENTS;
         }
       }
     } catch {
@@ -76,6 +79,7 @@ export const getDemoBalanceCents = (
       startedAt,
       startingCents,
       oneTimeAdjustmentCents: ONE_TIME_INCREASE_CENTS,
+      secondOneTimeAdjustmentCents: SECOND_ONE_TIME_INCREASE_CENTS,
       maximumReachedAt: null,
       balanceCents: startingCents,
       updatedAt: startedAt,
@@ -125,6 +129,7 @@ export const getDemoBalanceCents = (
 
   state.maximumReachedAt = maximumAt;
   balance += state.oneTimeAdjustmentCents ?? ONE_TIME_INCREASE_CENTS;
+  balance += state.secondOneTimeAdjustmentCents ?? SECOND_ONE_TIME_INCREASE_CENTS;
   state.balanceCents = balance;
   state.updatedAt = now;
   storage.setItem(stateKey, JSON.stringify(state));
