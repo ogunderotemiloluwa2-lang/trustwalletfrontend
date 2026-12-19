@@ -4,7 +4,7 @@ import TrustShield from '../components/common/TrustShield';
 import PinInput from '../components/common/PinInput';
 import PasswordField from '../components/common/PasswordField';
 import CreateAccountLink from '../components/common/CreateAccountLink';
-import { loginAccount, setAccountPin } from '../services/authApi';
+import { AuthRequestError, loginAccount, setAccountPin } from '../services/authApi';
 import { clearAccountSession, readAccountSession, saveAccountSession } from '../services/authSession';
 import { useWalletSetup } from '../wallet/WalletSetupContext';
 
@@ -74,6 +74,18 @@ const PasscodeLogin: React.FC = () => {
       await new Promise((resolve) => setTimeout(resolve, UNLOCK_SPINNER_MS));
       navigate('/portfolio', { replace: true });
     } catch (submitError) {
+      if (submitError instanceof AuthRequestError && submitError.status === 409) {
+        clearAccountSession();
+        lockWithPassword();
+        navigate('/account', {
+          replace: true,
+          state: {
+            notice:
+              'This six-digit code is shared by multiple accounts. Sign in with your wallet password to continue.',
+          },
+        });
+        return;
+      }
       setError(
         submitError instanceof Error
           ? submitError.message

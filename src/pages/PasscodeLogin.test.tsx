@@ -13,6 +13,13 @@ jest.mock('react-router-dom', () => ({
 }));
 
 jest.mock('../services/authApi', () => ({
+  AuthRequestError: class AuthRequestError extends Error {
+    status: number;
+    constructor(message: string, status: number) {
+      super(message);
+      this.status = status;
+    }
+  },
   loginAccount: jest.fn(),
   setAccountPin: jest.fn(),
 }));
@@ -33,6 +40,7 @@ jest.mock('../wallet/WalletSetupContext', () => ({
 }));
 
 const { loginAccount, setAccountPin } = jest.requireMock('../services/authApi');
+const { AuthRequestError } = jest.requireMock('../services/authApi');
 const { clearAccountSession, readAccountSession } = jest.requireMock('../services/authSession');
 
 const typeCode = (label: string, code: string) => {
@@ -116,6 +124,33 @@ test('verifies a code against the signed-in account before opening its wallet', 
     });
   });
   expect(mockUnlockWithVerifiedPin).toHaveBeenCalledWith('123456');
+});
+
+test('routes ambiguous legacy code sign-ins to password authentication', async () => {
+  readAccountSession.mockReturnValue({
+    token: 'token-1',
+    user: { id: '000000000000000000000001', name: 'Owner', hasPin: true, balance: 0 },
+  });
+  loginAccount.mockRejectedValue(new AuthRequestError(
+    'That six-digit code is used by more than one account. Sign in with your wallet password.',
+    409
+  ));
+
+  render(<PasscodeLogin />);
+  typeCode('Six-digit code', '123456');
+  fireEvent.click(screen.getByRole('button', { name: /unlock wallet/i }));
+
+  await waitFor(() => {
+    expect(clearAccountSession).toHaveBeenCalled();
+    expect(mockLockWithPassword).toHaveBeenCalled();
+    expect(mockNavigate).toHaveBeenCalledWith('/account', {
+      replace: true,
+      state: {
+        notice:
+          'This six-digit code is shared by multiple accounts. Sign in with your wallet password to continue.',
+      },
+    });
+  });
 });
 
 test('refuses to save when the two codes do not match', async () => {
