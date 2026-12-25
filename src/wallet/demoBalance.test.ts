@@ -8,29 +8,29 @@ const createStorage = () => {
   };
 };
 
-test('sets each account to $9,936.88 once and keeps the new schedule stable', () => {
+test('sets each account to $9,716.88 once and keeps the new schedule stable', () => {
   const storage = createStorage();
   const start = Date.UTC(2025, 0, 1);
 
-  expect(getDemoBalanceCents('account-1', start, storage)).toBe(993_688);
-  expect(getDemoBalanceCents('account-1', start, storage)).toBe(993_688);
-  expect(getDemoBalanceCents('account-2', start, storage)).toBe(993_688);
+  expect(getDemoBalanceCents('account-1', start, storage)).toBe(971_688);
+  expect(getDemoBalanceCents('account-1', start, storage)).toBe(971_688);
+  expect(getDemoBalanceCents('account-2', start, storage)).toBe(971_688);
 });
 
-test('continues the usual randomized $200 daily routine from $9,936.88', () => {
+test('continues the usual randomized $200 daily routine from $9,716.88', () => {
   const storage = createStorage();
   const start = Date.UTC(2025, 0, 1);
   const hour = 60 * 60 * 1000;
-  expect(getDemoBalanceCents('account-1', start, storage)).toBe(993_688);
+  expect(getDemoBalanceCents('account-1', start, storage)).toBe(971_688);
   const afterTwoHours = getDemoBalanceCents('account-1', start + 2 * hour, storage);
   const afterTwelveHours = getDemoBalanceCents('account-1', start + 12 * hour, storage);
   const afterOneDay = getDemoBalanceCents('account-1', start + 24 * hour, storage);
   const afterTwoDays = getDemoBalanceCents('account-1', start + 48 * hour, storage);
 
-  expect(afterTwoHours).toBeGreaterThan(993_688);
+  expect(afterTwoHours).toBeGreaterThan(971_688);
   expect(afterTwelveHours).toBeGreaterThan(afterTwoHours);
-  expect(afterTwelveHours).toBeLessThan(1_013_688);
-  expect(afterOneDay).toBe(1_013_688);
+  expect(afterTwelveHours).toBeLessThan(991_688);
+  expect(afterOneDay).toBe(991_688);
   expect(afterTwoDays - afterOneDay).toBe(20_000);
 });
 
@@ -57,7 +57,7 @@ test('migrates the existing v3 account start time without restarting its schedul
   };
   const now = Date.UTC(2025, 0, 1, 4);
 
-  expect(getDemoBalanceCents('account-1', now, storage)).toBe(993_688);
+  expect(getDemoBalanceCents('account-1', now, storage)).toBe(971_688);
   expect(values.has('demo-balance-state-v1:account-1')).toBe(true);
 });
 
@@ -71,7 +71,7 @@ test('migrates existing v2 progress instead of restarting it at the newer starti
   };
   const now = Date.UTC(2025, 0, 1, 4);
 
-  expect(getDemoBalanceCents('account-1', now, storage)).toBe(993_688);
+  expect(getDemoBalanceCents('account-1', now, storage)).toBe(971_688);
   expect(values.has('demo-balance-state-v1:account-1')).toBe(true);
 });
 
@@ -87,11 +87,11 @@ test('applies the one-time increase to an existing saved balance only once', () 
     updatedAt: start,
   }));
 
-  expect(getDemoBalanceCents('account-1', start, storage)).toBe(993_688);
-  expect(getDemoBalanceCents('account-1', start, storage)).toBe(993_688);
+  expect(getDemoBalanceCents('account-1', start, storage)).toBe(971_688);
+  expect(getDemoBalanceCents('account-1', start, storage)).toBe(971_688);
   expect(JSON.parse(storage.getItem(stateKey) ?? '{}').oneTimeAdjustmentCents).toBe(20_000);
   expect(JSON.parse(storage.getItem(stateKey) ?? '{}').secondOneTimeAdjustmentCents).toBe(30_000);
-  expect(JSON.parse(storage.getItem(stateKey) ?? '{}').balanceVersion).toBe(3);
+  expect(JSON.parse(storage.getItem(stateKey) ?? '{}').balanceVersion).toBe(2);
 });
 
 test('resets an existing progressed account to the requested amount and starts daily growth from there', () => {
@@ -108,9 +108,9 @@ test('resets an existing progressed account to the requested amount and starts d
     secondOneTimeAdjustmentCents: 30_000,
   }));
 
-  expect(getDemoBalanceCents('account-1', now, storage)).toBe(993_688);
+  expect(getDemoBalanceCents('account-1', now, storage)).toBe(971_688);
   expect(getDemoBalanceCents('account-1', now + 24 * 60 * 60 * 1000, storage))
-    .toBe(1_013_688);
+    .toBe(991_688);
 });
 
 test('migrates a saved record created with the mistaken raised starting value', () => {
@@ -124,7 +124,7 @@ test('migrates a saved record created with the mistaken raised starting value', 
     updatedAt: start,
   }));
 
-  expect(getDemoBalanceCents('account-1', start, storage)).toBe(993_688);
+  expect(getDemoBalanceCents('account-1', start, storage)).toBe(971_688);
   expect(getDemoBalanceCents('account-1', start + 5 * 60 * 60 * 1000, storage))
-    .toBeGreaterThan(993_688);
+    .toBeGreaterThan(971_688);
 });
