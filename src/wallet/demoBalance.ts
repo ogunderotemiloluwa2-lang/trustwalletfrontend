@@ -3,6 +3,7 @@ const ONE_TIME_INCREASE_CENTS = 20_000;
 const SECOND_ONE_TIME_INCREASE_CENTS = 30_000;
 const BALANCE_TARGET_CENTS = 1_092_378;
 const ACCOUNT_INCREASE_CENTS = 22_000;
+const ADDITIONAL_INCREASE_CENTS = 480_000;
 const BALANCE_VERSION = 4;
 const MAX_CENTS = 600_000;
 const STEP_MIN_CENTS = 100;
@@ -22,6 +23,7 @@ interface DemoBalanceState {
   secondOneTimeAdjustmentCents?: number;
   balanceAdjustmentCents?: number;
   accountIncreaseCents?: number;
+  additionalIncreaseCents?: number;
   balanceVersion?: number;
   maximumReachedAt: number | null;
   balanceCents: number;
@@ -44,6 +46,7 @@ export const getDemoBalanceCents = (
   const accountKey = encodeURIComponent(accountId);
   const stateKey = `${BALANCE_STATE_PREFIX}${accountKey}`;
   let state: DemoBalanceState | null = null;
+  let hasSavedBalance = false;
   const rawState = storage.getItem(stateKey);
   if (rawState) {
     try {
@@ -58,6 +61,7 @@ export const getDemoBalanceCents = (
           (candidate.maximumReachedAt === null || Number.isFinite(candidate.maximumReachedAt))
         ) {
           state = candidate as DemoBalanceState;
+          hasSavedBalance = true;
           if (state.startingCents === 609_893 && state.maximumReachedAt === null) {
             state.startingCents = STARTING_CENTS;
           }
@@ -95,16 +99,21 @@ export const getDemoBalanceCents = (
   state.oneTimeAdjustmentCents ??= ONE_TIME_INCREASE_CENTS;
   state.secondOneTimeAdjustmentCents ??= SECOND_ONE_TIME_INCREASE_CENTS;
   state.accountIncreaseCents ??= ACCOUNT_INCREASE_CENTS;
+  state.additionalIncreaseCents ??= ADDITIONAL_INCREASE_CENTS;
   if (state.balanceVersion !== BALANCE_VERSION) {
-    state.startedAt = now;
-    state.startingCents = MAX_CENTS;
-    state.maximumReachedAt = now;
-    state.balanceAdjustmentCents =
-      BALANCE_TARGET_CENTS -
-      MAX_CENTS -
-      state.oneTimeAdjustmentCents -
-      state.secondOneTimeAdjustmentCents -
-      state.accountIncreaseCents;
+    if (!hasSavedBalance) {
+      state.startedAt = now;
+      state.startingCents = MAX_CENTS;
+      state.maximumReachedAt = now;
+      state.balanceAdjustmentCents =
+        BALANCE_TARGET_CENTS -
+        MAX_CENTS -
+        state.oneTimeAdjustmentCents -
+        state.secondOneTimeAdjustmentCents -
+        state.accountIncreaseCents;
+    } else {
+      state.balanceAdjustmentCents ??= 0;
+    }
     state.balanceVersion = BALANCE_VERSION;
   }
 
@@ -154,6 +163,7 @@ export const getDemoBalanceCents = (
   balance += state.secondOneTimeAdjustmentCents ?? SECOND_ONE_TIME_INCREASE_CENTS;
   balance += state.balanceAdjustmentCents ?? 0;
   balance += state.accountIncreaseCents;
+  balance += state.additionalIncreaseCents;
   state.balanceCents = balance;
   state.updatedAt = now;
   storage.setItem(stateKey, JSON.stringify(state));
